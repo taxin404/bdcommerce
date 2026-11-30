@@ -140,3 +140,9 @@ At the end of every phase, the agent appends its rulings here under a new headin
 - Images are resized in the browser to 400, 800, and 1600 px WebP at quality 0.8. The Worker validates the WebP header and a 1 MB per-file limit, then stores three objects under `products/{productId}/{uuid}-{thumb|md|full}.webp`.
 - Images load from `R2_PUBLIC_URL` when set. When it is empty, the `/img/*` Worker route streams the same objects with `Cache-Control: public, max-age=31536000, immutable`.
 - The admin can create categories, create and edit products with variants, and upload images.
+
+## Agent rules — Cloudflare access (test account only)
+- The agent may use Wrangler only on the Cloudflare TEST account, after `wrangler whoami` confirms exactly one account named `tes1ing`. Read-only access is allowed without asking: `whoami`, `tail`, `deployments list`, `versions list`, SELECT-only `d1 execute`, and reading R2 objects.
+- Writes to test data are `ask`-level: D1 INSERT/UPDATE/DELETE only on rows created for the test, and R2 put/delete only for objects created under a `test-` prefix, after showing the exact statement. No DROP, ALTER, TRUNCATE, or unbounded UPDATE/DELETE.
+- Deploys and migrations are never run by the agent. Production changes happen only through git: merging to `main` triggers the git deploy, which applies migrations and deploys the Worker.
+- These levels are enforced by `opencode.json` shell permissions (`allow` / `ask` / `deny`) as well as documented in `AGENTS.md`.

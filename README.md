@@ -185,36 +185,14 @@ In development, `pnpm exec astro dev logs` shows the query count per page
 | `pnpm types` | Regenerate `worker-configuration.d.ts` |
 | `pnpm db:generate` | Generate a D1 migration with Drizzle Kit |
 | `pnpm db:migrate:local` | Apply migrations to local D1 |
-| `pnpm db:migrate:remote` | Apply migrations to remote D1 |
 | `pnpm db:seed` | Load the local demo catalog (clothing, food, electronics) |
 | `node scripts/generate-bd-geo.mjs` | Regenerate `src/data/bd-geo.json` from the upstream dataset |
-| `pnpm run deploy` | Apply remote migrations, then deploy with Wrangler |
-
-## CLI deployment
-
-The Deploy to Cloudflare button is the recommended path. For a manual CLI deploy:
-
-```bash
-pnpm install
-pnpm exec wrangler login
-pnpm run build
-pnpm exec wrangler deploy        # auto-provisions D1 and R2
-pnpm run db:migrate:remote
-```
-
-After the first deploy, `pnpm run deploy` applies remote migrations and deploys
-the Worker. If Wrangler writes provisioned resource IDs into `wrangler.jsonc`
-during a CLI deploy, do not commit them; the template is designed to work with
-ID-free bindings and Wrangler will find the resources by name on later deploys.
 
 ## Secrets
 
-`ADMIN_PASSPHRASE` is required. Set it in production with Wrangler, and copy
-`.dev.vars.example` to `.dev.vars` for local use:
-
-```bash
-pnpm exec wrangler secret put ADMIN_PASSPHRASE
-```
+`ADMIN_PASSPHRASE` is required. Set it for a deployed shop in the Cloudflare
+dashboard (Worker → Settings → Variables and Secrets), and copy
+`.dev.vars.example` to `.dev.vars` for local use.
 
 From Phase 2, admin session cookies are signed with a key derived from
 `ADMIN_PASSPHRASE` via HKDF-SHA256 plus a random per-install salt stored in the

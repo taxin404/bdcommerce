@@ -361,12 +361,28 @@ export function loadConfigFromRows(rows: { key: string; value: string }[]): Site
   return mergeConfig(defaultConfig, overrides);
 }
 
-export async function loadConfig(db: D1Database): Promise<SiteConfig> {
+export interface SettingsRow {
+  key: string;
+  value: string;
+}
+
+export async function loadConfigRows(db: D1Database): Promise<SettingsRow[]> {
   const { results } = await db
     .prepare('SELECT key, value FROM settings')
-    .all<{ key: string; value: string }>();
+    .all<SettingsRow>();
+  return results;
+}
 
-  return loadConfigFromRows(results);
+export async function loadConfig(db: D1Database): Promise<SiteConfig> {
+  return loadConfigFromRows(await loadConfigRows(db));
+}
+
+/** One settings read for both the config and rows the caller also needs (salt). */
+export async function loadConfigWithRows(
+  db: D1Database,
+): Promise<{ config: SiteConfig; rows: SettingsRow[] }> {
+  const rows = await loadConfigRows(db);
+  return { config: loadConfigFromRows(rows), rows };
 }
 
 export { defaultConfig };

@@ -32,4 +32,33 @@ describe('Phase 8B query plans', () => {
     expectIndexed(plan, 'sitemap products');
     expect(plan.join(' ')).toMatch(/idx_products_status_id/);
   });
+
+  it('My orders lookup seeks the phone index and item counts use the order index', () => {
+    const { sqlite } = createTestDb();
+
+    const ordersPlan = explain(
+      sqlite,
+      `SELECT id, number, status, total, payment_method, payment_status, created_at
+         FROM orders INDEXED BY idx_orders_phone_created_id
+        WHERE phone = ? AND number IN (?, ?)
+        ORDER BY created_at DESC
+        LIMIT 10`,
+      ['01712345678', 'BDAAA111', 'BDBBB222'],
+    );
+    expectIndexed(ordersPlan, 'orders lookup');
+    expect(ordersPlan.join(' ')).toMatch(/idx_orders_phone_created_id/);
+
+    const countsPlan = explain(
+      sqlite,
+      `SELECT order_id, COUNT(*) AS item_count, COALESCE(SUM(qty), 0) AS item_qty
+         FROM order_items
+        WHERE order_id IN (
+          SELECT id FROM orders WHERE phone = ? AND number IN (?, ?)
+        )
+        GROUP BY order_id`,
+      ['01712345678', 'BDAAA111', 'BDBBB222'],
+    );
+    expectIndexed(countsPlan, 'order item counts');
+    expect(countsPlan.join(' ')).toMatch(/idx_items_order/);
+  });
 });

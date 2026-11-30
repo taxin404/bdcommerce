@@ -20,6 +20,7 @@ import { buildManualFallback } from '../../lib/fallback';
 import type { GeoDivision } from '../../lib/geo';
 import { t, type Locale } from '../../lib/i18n';
 import { formatBdt } from '../../lib/money';
+import { saveOrder } from '../../lib/order-history';
 import { isValidPhone, normalizePhone } from '../../lib/phone';
 import { trackPixel } from '../../lib/pixel-client';
 import type { PricedCart } from '../../lib/pricing';
@@ -425,19 +426,10 @@ export default function CheckoutForm({
         try {
           clearCheckoutKey(window.sessionStorage);
         } catch {
-          // Ignore storage failures; the confirmation form is what matters.
+          // Storage can be disabled; the signed order cookie still works.
         }
-        const confirmation = document.createElement('form');
-        confirmation.method = 'post';
-        confirmation.action = `/order/${encodeURIComponent(payload.data.number)}`;
-        const phoneInput = document.createElement('input');
-        phoneInput.type = 'hidden';
-        phoneInput.name = 'phone';
-        phoneInput.value = phone;
-        confirmation.appendChild(phoneInput);
-        confirmation.style.display = 'none';
-        document.body.appendChild(confirmation);
-        confirmation.submit();
+        saveOrder(payload.data.number);
+        window.location.assign(`/order/${encodeURIComponent(payload.data.number)}`);
         return;
       }
 

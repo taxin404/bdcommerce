@@ -712,6 +712,23 @@
     "turnstileRetry": "Retry the security check",
     "turnstileFallbackText": "We can still take your order manually. Send us the message below."
   },
+  "myOrders": {
+    "title": "My orders",
+    "text": "Orders placed on this device. Enter the mobile number you used at checkout to see them.",
+    "empty": "No orders are saved on this device.",
+    "emptyHint": "Place an order and it will appear here.",
+    "phone": "Mobile number",
+    "lookup": "Show my orders",
+    "looking": "Checking...",
+    "notFound": "No saved order matches this mobile number.",
+    "rateLimited": "Too many attempts. Please wait a minute and try again.",
+    "failed": "Could not load your orders. Please try again.",
+    "clear": "Clear saved orders",
+    "clearConfirm": "Remove the saved order numbers from this browser?",
+    "saved": "Saved orders",
+    "items": "{count} items",
+    "viewShop": "Start shopping"
+  },
   "order": {
     "title": "Order",
     "confirmedTitle": "Order received",

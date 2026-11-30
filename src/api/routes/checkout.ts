@@ -21,6 +21,13 @@ import {
 import { resolveGeoSelection } from '../../lib/geo';
 import { isAllowedOrigin } from '../../lib/http';
 import { generateOrderNumber } from '../../lib/orders';
+import {
+  createOrderToken,
+  orderCookieName,
+  orderCookiePath,
+  saltFromRows,
+  serializeOrderCookie,
+} from '../../lib/order-token';
 import { normalizePhone } from '../../lib/phone';
 import { pixelIdFromConfig } from '../../lib/pixel';
 import { priceCart } from '../../lib/pricing';
@@ -323,6 +330,31 @@ checkoutRoutes.post(
       });
 
       if (result.ok) {
+        // A short-lived HttpOnly cookie scoped to this order lets the
+        // confirmation page load by GET without putting the phone in the URL.
+        const orderSalt = saltFromRows(context.settings);
+        const passphrase = c.env.ADMIN_PASSPHRASE ?? '';
+        if (orderSalt && passphrase) {
+          try {
+            const token = await createOrderToken({
+              passphrase,
+              salt: orderSalt,
+              number: result.order.number,
+            });
+            c.header(
+              'Set-Cookie',
+              serializeOrderCookie({
+                name: orderCookieName(result.order.number),
+                value: token,
+                path: orderCookiePath(result.order.number),
+                secure: new URL(c.req.url).protocol === 'https:',
+              }),
+            );
+          } catch {
+            // Without a token the confirmation page falls back to the phone form.
+          }
+        }
+
         // A brand-new order only: an idempotent retry or a race loss already
         // sent (or is sending) its own Purchase event.
         if (!result.existing) {

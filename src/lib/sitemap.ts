@@ -122,6 +122,7 @@ export const ROBOTS_DISALLOW = [
   '/cart',
   '/checkout',
   '/order',
+  '/orders',
   '/track',
 ] as const;
 

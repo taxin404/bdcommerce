@@ -156,6 +156,7 @@ const pageLinks = publishedStaticPages(config).map((slug) => ({
         <nav class="flex items-center gap-4 text-sm">
           <a href="/" class="hover:text-[var(--color-primary)]">{t(locale, 'common.home')}</a>
           <a href="/shop" class="hover:text-[var(--color-primary)]">{t(locale, 'common.shop')}</a>
+          <a href="/orders" class="hover:text-[var(--color-primary)]">{t(locale, 'myOrders.title')}</a>
         </nav>
 
         <form action="/shop" method="get" role="search" class="order-last flex w-full min-w-0 items-center gap-2 sm:order-none sm:ml-auto sm:w-auto sm:max-w-xs">

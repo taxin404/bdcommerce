@@ -38,7 +38,6 @@ export interface CapiPurchaseInput {
 }
 
 export interface CapiPayload {
-  access_token: string;
   data: Array<Record<string, unknown>>;
   test_event_code?: string;
 }
@@ -105,7 +104,6 @@ export async function buildCapiPurchasePayload(
   const numItems = input.lines.reduce((total, line) => total + line.quantity, 0);
 
   const payload: CapiPayload = {
-    access_token: input.accessToken,
     data: [
       {
         event_name: 'Purchase',
@@ -149,12 +147,18 @@ export async function sendCapiPurchase(
 
   try {
     const payload = await buildCapiPurchasePayload(input);
+    // The official request shape keeps `access_token` out of the URL (and so
+    // out of URL logs) by sending it as a multipart form field.
+    const form = new FormData();
+    form.set('access_token', input.accessToken);
+    form.set('data', JSON.stringify(payload.data));
+    if (payload.test_event_code) form.set('test_event_code', payload.test_event_code);
+
     const response = await fetchImpl(
       `https://graph.facebook.com/${CAPI_GRAPH_VERSION}/${encodeURIComponent(input.pixelId)}/events`,
       {
         method: 'POST',
-        headers: { 'content-type': 'application/json' },
-        body: JSON.stringify(payload),
+        body: form,
         signal: controller.signal,
       },
     );

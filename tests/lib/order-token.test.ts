@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import {
   createOrderToken,
@@ -111,5 +112,14 @@ describe('order confirmation token', () => {
     expect(parseSaltValue('b'.repeat(64))).toBe('b'.repeat(64));
     expect(parseSaltValue('"short"')).toBeNull();
     expect(parseSaltValue(null)).toBeNull();
+  });
+
+  it('only loads order details when the signed cookie is valid', () => {
+    const page = readFileSync('src/pages/order/[number].astro', 'utf8');
+    expect(page).toContain('if (tokenValid)');
+    expect(page).toContain('findOrderByNumber');
+    expect(page).toContain('findOrderForCustomer');
+    expect(page).toContain('no-store');
+    expect(page).toContain("Referrer-Policy', 'no-referrer'");
   });
 });

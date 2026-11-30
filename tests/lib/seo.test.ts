@@ -19,6 +19,12 @@ describe('SEO helpers', () => {
     expect(truncateMeta(undefined)).toBe('');
   });
 
+  it('strips tag-shaped text from meta descriptions', () => {
+    expect(truncateMeta('Hello <script>alert(1)</script> world')).toBe(
+      'Hello alert(1) world',
+    );
+  });
+
   it('builds bn/en/x-default alternates from the canonical URL', () => {
     const links = buildAlternates('https://shop.example/shop?category=saree', ['bn', 'en']);
     expect(links.map((link) => link.hreflang)).toEqual(['bn', 'en', 'x-default']);

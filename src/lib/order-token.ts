@@ -53,14 +53,6 @@ export function saltFromRows(rows: { key: string; value: string }[]): string | n
   return parseSaltValue(rows.find((row) => row.key === ORDER_SALT_KEY)?.value);
 }
 
-export async function readOrderSalt(db: D1Database): Promise<string | null> {
-  const row = await db
-    .prepare('SELECT value FROM settings WHERE key = ? LIMIT 1')
-    .bind(ORDER_SALT_KEY)
-    .first<{ value: string }>();
-  return parseSaltValue(row?.value);
-}
-
 async function deriveOrderKey(passphrase: string, salt: string): Promise<CryptoKey> {
   const baseKey = await crypto.subtle.importKey(
     'raw',

@@ -61,19 +61,17 @@ describe('Meta Conversions API from checkout', () => {
 
     const call = fetchSpy.mock.calls[0] as unknown as [string, RequestInit];
     expect(call[0]).toBe('https://graph.facebook.com/v27.0/1234567890/events');
-    expect(call[1].headers).toEqual({ 'content-type': 'application/json' });
 
-    const body = JSON.parse(String(call[1].body)) as {
-      access_token: string;
-      data: Array<Record<string, unknown>>;
-    };
-    expect(body.access_token).toBe('token');
-    const event = body.data[0]!;
+    const form = call[1].body as FormData;
+    expect(form.get('access_token')).toBe('token');
+    const data = JSON.parse(String(form.get('data'))) as Array<Record<string, unknown>>;
+    const event = data[0]!;
     expect(event.event_name).toBe('Purchase');
     expect(event.event_id).toBe(`purchase:${payload.data.number}`);
     expect(event.action_source).toBe('website');
 
-    expect(String(call[1].body)).not.toContain('01712345678');
+    expect(call[0]).not.toContain('token');
+    expect(JSON.stringify(data)).not.toContain('01712345678');
     const userData = event.user_data as { ph: string[] };
     expect(userData.ph).toEqual([await sha256Hex('8801712345678')]);
   });

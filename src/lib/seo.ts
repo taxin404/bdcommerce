@@ -5,7 +5,12 @@ export const META_DESCRIPTION_MAX = 160;
  * here at a word boundary so every page has the same, readable snippet.
  */
 export function truncateMeta(value: string | null | undefined, max = META_DESCRIPTION_MAX): string {
-  const text = (value ?? '').replace(/\s+/g, ' ').trim();
+  // Plain text only: tag-shaped text is dropped from meta attributes so a
+  // description can never look like markup to a scanner or a social parser.
+  const text = (value ?? '')
+    .replace(/<[^>]*>/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim();
   if (text.length <= max) return text;
 
   const cut = text.slice(0, max - 1);

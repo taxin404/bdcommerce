@@ -16,21 +16,12 @@ The current order of work is in doc/ROADMAP.md (Phase 8 is split into 8A launch-
 - Logo and wallet QR URLs are frozen at upload time. Store the R2 key (or `/img/...`) and resolve the base at render, or rewrite both URLs when the image address changes.
 - The image-address “Test” success path cannot be exercised locally because the setting rejects localhost; verify it once with a real public R2 URL before launch.
 
-## Phase 8B (polish, SEO, reach)
-- Add a "My orders" page: order numbers saved in the browser plus a phone check. No login.
-- Order confirmation loads via POST, so refreshing shows a 'resubmit form' warning. Find a way to keep the phone number out of the URL without the warning (for example a short-lived signed token).
-- Preset attribute labels are defined in `src/presets/`, but the product form does not render per-category attribute fields yet. Wire them into the admin product editor.
-- The cart does not show free-shipping progress; add a hint when `freeShippingOver` is configured.
-- Coupon percent/used counts in the admin table are not localized to Bangla digits.
-- Some ARIA labels are English-only. The shop search input has no label of its own. The "↳" character is read aloud by screen readers. Category chips lack `aria-current`.
-- No canonical link or `noindex` for filtered shop URLs. Meta descriptions are not truncated.
-- Locale toggle shows even when only one locale is configured. The locale cookie lacks `Secure`.
-- Contrast is not validated. Dark-theme stock colours are hard-coded. No `color-scheme: dark`.
-- Unknown category links fall back to all products. The Featured "View all" link points to newest instead.
-- Shop count shows the page size, not a total.
-- Server-side Zod issue messages and a few API error strings are English. Map them to i18n keys or stop showing them in the UI.
-- The mini-cart and track result lack a dedicated live region; review with the accessibility pass.
-- Mini-cart titles are stored at add time, so switching language leaves old-language titles until the cart page re-prices.
+## Phase 8B (polish, SEO, reach) — deferred follow-ups
+- The sitemap is HTTP-cached for one hour and admin edits do not purge it. Add an explicit sitemap purge with the Phase 9 cache layer.
+- The sitemap category read is a bounded scan of the small categories table. Add an `(active, id)` index only if a shop grows a very large category tree.
+- The sitemap is capped at 5,000 product URLs. Add a sitemap index if a catalog can exceed that.
+- Conversions API matching passes `_fbp`/`_fbc` cookies only. Consider Meta's Parameter Builder if ad click-id attribution needs it.
+- The 375 px GUI pass is automated with Chromium, but not with a real screen reader; add a manual screen-reader checklist to the owner guide (Phase 10).
 
 ## Phase 8P (UddoktaPay adapter) and 8C (optional accounts)
 - See doc/ROADMAP.md for the full requirements of both. They are optional features, off by default.

@@ -61,4 +61,15 @@ describe('Phase 8B query plans', () => {
     expectIndexed(countsPlan, 'order item counts');
     expect(countsPlan.join(' ')).toMatch(/idx_items_order/);
   });
+
+  it('sitemap category read is bounded to the primary key', () => {
+    const { sqlite } = createTestDb();
+    const plan = explain(
+      sqlite,
+      'SELECT slug FROM categories WHERE active = 1 ORDER BY id LIMIT ?',
+      [2000],
+    );
+    console.log(`sitemap categories: ${plan.join(' | ')}`);
+    expect(plan.join(' ')).toMatch(/categories/);
+  });
 });

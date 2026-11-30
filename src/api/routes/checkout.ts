@@ -139,6 +139,28 @@ checkoutRoutes.post(
       });
       config = context.config;
 
+      // Short-lived HttpOnly cookie scoped to this order; used by both the new
+      // order and the idempotent-retry response so a lost response can refresh.
+      const orderSalt = saltFromRows(context.settings);
+      const passphrase = c.env.ADMIN_PASSPHRASE ?? '';
+      const setOrderCookie = async (number: string): Promise<void> => {
+        if (!orderSalt || !passphrase) return;
+        try {
+          const token = await createOrderToken({ passphrase, salt: orderSalt, number });
+          c.header(
+            'Set-Cookie',
+            serializeOrderCookie({
+              name: orderCookieName(number),
+              value: token,
+              path: orderCookiePath(number),
+              secure: new URL(c.req.url).protocol === 'https:',
+            }),
+          );
+        } catch {
+          // Without a token the confirmation page falls back to the phone form.
+        }
+      };
+
       const paymentConfig =
         paymentMethod === 'cod'
           ? config.payments.cod
@@ -166,6 +188,7 @@ checkoutRoutes.post(
             409,
           );
         }
+        await setOrderCookie(context.existing.number);
         return c.json({
           ok: true,
           data: {
@@ -330,30 +353,7 @@ checkoutRoutes.post(
       });
 
       if (result.ok) {
-        // A short-lived HttpOnly cookie scoped to this order lets the
-        // confirmation page load by GET without putting the phone in the URL.
-        const orderSalt = saltFromRows(context.settings);
-        const passphrase = c.env.ADMIN_PASSPHRASE ?? '';
-        if (orderSalt && passphrase) {
-          try {
-            const token = await createOrderToken({
-              passphrase,
-              salt: orderSalt,
-              number: result.order.number,
-            });
-            c.header(
-              'Set-Cookie',
-              serializeOrderCookie({
-                name: orderCookieName(result.order.number),
-                value: token,
-                path: orderCookiePath(result.order.number),
-                secure: new URL(c.req.url).protocol === 'https:',
-              }),
-            );
-          } catch {
-            // Without a token the confirmation page falls back to the phone form.
-          }
-        }
+        await setOrderCookie(result.order.number);
 
         // A brand-new order only: an idempotent retry or a race loss already
         // sent (or is sending) its own Purchase event.
@@ -374,7 +374,7 @@ checkoutRoutes.post(
               lines: priced.lines
                 .filter((line) => line.available)
                 .map((line) => ({
-                  id: line.slug ?? String(line.product_id),
+                  id: String(line.product_id),
                   quantity: line.qty,
                   item_price: line.unit_price,
                 })),

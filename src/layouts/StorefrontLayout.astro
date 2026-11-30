@@ -44,7 +44,15 @@ const descriptionText = truncateMeta(description ?? tagline);
 const canonicalUrl = canonical ?? new URL(Astro.url.pathname, Astro.url.origin).href;
 const robotsContent = noindex ? 'noindex, follow' : 'index, follow';
 const alternates = buildAlternates(canonicalUrl, config.locale.available);
-const ogImageUrl = absoluteUrl(ogImage ?? (config.logo || '/logo.svg'), Astro.url.origin);
+// Social scrapers need a raster image; the SVG logo is not a valid og:image.
+const ogImageUrl = absoluteUrl(ogImage ?? '/og-default.png', Astro.url.origin);
+const ogImageType = (() => {
+  const extension = ogImageUrl.split(/[?#]/)[0]!.split('.').pop()?.toLowerCase();
+  if (extension === 'png') return 'image/png';
+  if (extension === 'webp') return 'image/webp';
+  if (extension === 'jpg' || extension === 'jpeg') return 'image/jpeg';
+  return null;
+})();
 const pixelId = pixelIdFromConfig(config);
 const searchQuery = Astro.url.pathname === '/shop' ? (Astro.url.searchParams.get('q') ?? '') : '';
 const hasContact = Boolean(config.contact.phone || config.contact.email);
@@ -84,6 +92,7 @@ const pageLinks = publishedStaticPages(config).map((slug) => ({
     <meta property="og:description" content={descriptionText} />
     <meta property="og:url" content={canonicalUrl} />
     <meta property="og:image" content={ogImageUrl} />
+    {ogImageType && <meta property="og:image:type" content={ogImageType} />}
     <meta property="og:image:alt" content={shopName} />
     {
       ogPrice && (
@@ -123,6 +132,9 @@ const pageLinks = publishedStaticPages(config).map((slug) => ({
               'script',
               'https://connect.facebook.net/en_US/fbevents.js',
             );
+            // No automatic form scraping: personal data is only sent through
+            // the hashed Conversions API path when the owner opts in.
+            fbq('set', 'autoConfig', false, pixelId);
             fbq('init', pixelId);
             fbq('track', 'PageView');
           </script>

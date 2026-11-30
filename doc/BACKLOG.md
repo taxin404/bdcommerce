@@ -20,6 +20,8 @@ The current order of work is in doc/ROADMAP.md (Phase 8 is split into 8A launch-
 - The sitemap is HTTP-cached for one hour and admin edits do not purge it. Add an explicit sitemap purge with the Phase 9 cache layer.
 - The sitemap category read is a bounded scan of the small categories table. Add an `(active, id)` index only if a shop grows a very large category tree.
 - The sitemap is capped at 5,000 product URLs. Add a sitemap index if a catalog can exceed that.
+- The sitemap lists active categories even when they currently have no active products. Filter thin/empty categories when a shop grows a deep category tree.
+- Uploaded product images are WebP, and the product OG image uses the WebP. Add a JPEG OG variant in the upload pipeline for scrapers that still reject WebP (Phase 10).
 - Conversions API matching passes `_fbp`/`_fbc` cookies only. Consider Meta's Parameter Builder if ad click-id attribution needs it.
 - The 375 px GUI pass is automated with Chromium, but not with a real screen reader; add a manual screen-reader checklist to the owner guide (Phase 10).
 

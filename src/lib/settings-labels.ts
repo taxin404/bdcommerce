@@ -15,6 +15,7 @@ const SETTINGS_MESSAGE_KEYS: Record<string, string> = {
   'Every district must map to an existing zone': 'admin.errors.district_zone',
   'Use an https image address without a trailing slash': 'admin.errors.image_address',
   'Expected a numeric Meta Pixel ID': 'admin.errors.pixel_id',
+  'Primary must have 4.5:1 contrast with white button text': 'admin.errors.primary_contrast',
 };
 
 /** Localized field problems; the client bundle only gets the strings in use. */
@@ -38,6 +39,7 @@ export function buildSettingsLabels(locale: Locale): Record<string, string> {
     'tagline.bn': label('admin.settings.taglineBn'),
     logo: label('admin.settings.logoLabel'),
     theme: label('admin.settings.theme'),
+    'theme.primary': label('admin.settings.themePrimary'),
     'shipping.zone': label('admin.settings.zone'),
     'shipping.zoneId': label('admin.settings.zoneId'),
     'shipping.zoneLabelEn': label('admin.settings.zoneLabelEn'),

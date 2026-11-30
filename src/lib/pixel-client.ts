@@ -14,15 +14,13 @@ declare global {
 export function trackPixel(
   event: string,
   params: Record<string, unknown> = {},
-  eventId?: string,
 ): void {
   if (typeof window === 'undefined') return;
   const fbq = window.fbq;
   if (typeof fbq !== 'function') return;
 
   try {
-    if (eventId) fbq('track', event, params, { eventID: eventId });
-    else fbq('track', event, params);
+    fbq('track', event, params);
   } catch {
     // A tracking outage must never break the cart or checkout UI.
   }

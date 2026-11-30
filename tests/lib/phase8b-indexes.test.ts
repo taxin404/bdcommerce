@@ -50,7 +50,7 @@ describe('Phase 8B query plans', () => {
 
     const countsPlan = explain(
       sqlite,
-      `SELECT order_id, COUNT(*) AS item_count, COALESCE(SUM(qty), 0) AS item_qty
+      `SELECT order_id, COALESCE(SUM(qty), 0) AS item_qty
          FROM order_items
         WHERE order_id IN (
           SELECT id FROM orders WHERE phone = ? AND number IN (?, ?)

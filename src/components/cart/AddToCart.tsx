@@ -97,9 +97,9 @@ export default function AddToCart({
 
     const price = variant?.price ?? product.price;
     trackPixel('AddToCart', {
-      content_ids: [product.slug],
+      content_ids: [String(product.id)],
       content_type: 'product',
-      contents: [{ id: product.slug, quantity, item_price: price }],
+      contents: [{ id: String(product.id), quantity, item_price: price }],
       currency,
       value: price * quantity,
     });

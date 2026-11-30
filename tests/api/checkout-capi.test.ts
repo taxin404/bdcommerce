@@ -14,7 +14,11 @@ let fetchSpy: ReturnType<typeof vi.fn>;
 
 function env(extra: Record<string, unknown> = {}): Env {
   if (!environment) throw new Error('test database is not ready');
-  return { DB: environment.adapter, ...extra } as unknown as Env;
+  return {
+    DB: environment.adapter,
+    ADMIN_PASSPHRASE: 'test-passphrase-with-enough-length',
+    ...extra,
+  } as unknown as Env;
 }
 
 function executionContext(tasks: Array<Promise<unknown>>): ExecutionContext {
@@ -55,6 +59,15 @@ describe('Meta Conversions API from checkout', () => {
 
     expect(response.status).toBe(201);
     const payload = (await response.json()) as { data: { number: string } };
+
+    const cookie = response.headers.get('set-cookie') ?? '';
+    expect(cookie).toMatch(new RegExp(`ot_${payload.data.number}=`));
+    expect(cookie).toContain(`Path=/order/${payload.data.number}`);
+    expect(cookie).toContain('Max-Age=900');
+    expect(cookie).toContain('HttpOnly');
+    expect(cookie).toContain('SameSite=Lax');
+    expect(cookie).not.toContain('Secure');
+
     await Promise.allSettled(tasks);
     expect(tasks).toHaveLength(1);
     expect(fetchSpy).toHaveBeenCalledTimes(1);
@@ -97,6 +110,7 @@ describe('Meta Conversions API from checkout', () => {
 
     expect(first.status).toBe(201);
     expect(second.status).toBe(200);
+    expect(second.headers.get('set-cookie')).toContain('ot_');
     expect(fetchSpy).toHaveBeenCalledTimes(1);
   });
 

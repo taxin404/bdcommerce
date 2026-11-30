@@ -169,7 +169,9 @@ const mainImage = images[0]
 const mainImageLarge = images[0]
   ? imageUrl(images[0].r2_key, 'full', publicUrl)
   : '/placeholder.svg';
-const ogImage = new URL(mainImage, Astro.url.origin).href;
+const ogImage = images[0]
+  ? new URL(mainImage, Astro.url.origin).href
+  : new URL('/og-default.png', Astro.url.origin).href;
 
 const canonical = new URL(`/p/${product.slug}`, Astro.url.origin).href;
 const jsonLdImages = images.length
@@ -355,7 +357,8 @@ const pixelId = pixelIdFromConfig(config);
         product={{
           id: product.id,
           slug: product.slug,
-          title,
+          // The English column, so the mini-cart can pick bn/en at render time.
+          title: product.title,
           title_bn: product.title_bn,
           price: displayPrice,
           image: mainImage,
@@ -400,7 +403,7 @@ const pixelId = pixelIdFromConfig(config);
     <script
       is:inline
       define:vars={{
-        contentId: product.slug,
+        contentId: String(product.id),
         contentName: title,
         value: displayPrice,
         currency: config.currency.code,

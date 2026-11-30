@@ -26,7 +26,6 @@ interface SummaryRow {
 
 interface CountRow {
   order_id: number;
-  item_count: number;
   item_qty: number;
 }
 
@@ -98,7 +97,7 @@ orderLookupRoutes.post(
           .bind(phone, ...numbers),
         db
           .prepare(
-            `SELECT order_id, COUNT(*) AS item_count, COALESCE(SUM(qty), 0) AS item_qty
+            `SELECT order_id, COALESCE(SUM(qty), 0) AS item_qty
                FROM order_items
               WHERE order_id IN (
                 SELECT id FROM orders WHERE phone = ? AND number IN (${placeholders})
@@ -123,7 +122,6 @@ orderLookupRoutes.post(
             payment_method: order.payment_method,
             payment_status: order.payment_status,
             created_at: order.created_at,
-            item_count: counts.get(order.id)?.item_count ?? 0,
             item_qty: counts.get(order.id)?.item_qty ?? 0,
           })),
         },

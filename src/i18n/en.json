@@ -155,6 +155,7 @@
       "district_zone": "Choose an existing zone for every district.",
       "image_address": "Use an https image address without a trailing slash.",
       "pixel_id": "Enter a numeric Meta Pixel ID.",
+      "primary_contrast": "Use a brand colour that keeps white button text readable (at least 4.5:1 contrast).",
       "order_not_confirmed": "Confirm the order before sending it to the courier.",
       "courier_not_sent": "This order has not been sent to the courier yet.",
       "courier_in_progress": "Another admin is sending this order. Try again in a minute.",
@@ -408,6 +409,7 @@
       "logoFailed": "Could not upload the logo.",
       "theme": "Theme",
       "themePreset": "Theme preset",
+      "themePrimary": "Brand colour",
       "presets": {
         "clean": "Clean",
         "bold": "Bold",

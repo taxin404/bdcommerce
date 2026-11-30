@@ -205,13 +205,13 @@ export default function CheckoutForm({
   const initiateFired = useRef(false);
   useEffect(() => {
     if (initiateFired.current || !formVisible || !priced || lines.length === 0) return;
-    const available = priced.lines.filter((line) => line.available && line.slug);
+    const available = priced.lines.filter((line) => line.available);
     initiateFired.current = true;
     trackPixel('InitiateCheckout', {
-      content_ids: available.map((line) => line.slug as string),
+      content_ids: available.map((line) => String(line.product_id)),
       content_type: 'product',
       contents: available.map((line) => ({
-        id: line.slug as string,
+        id: String(line.product_id),
         quantity: line.qty,
         item_price: line.unit_price,
       })),

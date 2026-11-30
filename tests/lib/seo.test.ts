@@ -19,6 +19,10 @@ describe('SEO helpers', () => {
     expect(truncateMeta(undefined)).toBe('');
   });
 
+  it('never exceeds the limit, even without word breaks', () => {
+    expect(truncateMeta('x'.repeat(300)).length).toBe(160);
+  });
+
   it('strips tag-shaped text from meta descriptions', () => {
     expect(truncateMeta('Hello <script>alert(1)</script> world')).toBe(
       'Hello alert(1) world',

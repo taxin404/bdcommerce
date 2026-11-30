@@ -445,6 +445,8 @@
       "pageDeliveryBn": "ডেলিভারি পেজ (বাংলা)",
       "pageReturnsEn": "ফেরত পেজ (ইংরেজি)",
       "pageReturnsBn": "ফেরত পেজ (বাংলা)",
+      "pageEn": "ইংরেজি",
+      "pageBn": "বাংলা",
       "sections": "হোমপেজের সেকশন",
       "sectionsHint": "কোড না বদলেই হোমপেজের ক্রম বদলান।",
       "removeSection": "সরান",
@@ -564,7 +566,13 @@
     "quantity": "পরিমাণ",
     "from": "শুরু",
     "messenger": "মেসেঞ্জার",
-    "whatsapp": "হোয়াটসঅ্যাপ"
+    "whatsapp": "হোয়াটসঅ্যাপ",
+    "information": "তথ্য"
+  },
+  "pages": {
+    "about": { "title": "আমাদের সম্পর্কে" },
+    "delivery": { "title": "ডেলিভারি" },
+    "returns": { "title": "রিটার্ন ও ফেরত" }
   },
   "cart": {
     "title": "কার্ট",

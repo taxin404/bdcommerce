@@ -1,0 +1,56 @@
+---
+import { env } from 'cloudflare:workers';
+import StorefrontLayout from '../../layouts/StorefrontLayout.astro';
+import { t } from '../../lib/i18n';
+import { resolveLocale } from '../../lib/locale';
+import { countRoundTrips, logQueryCount } from '../../lib/query-log';
+import {
+  hasStaticPageContent,
+  isStaticPageSlug,
+  staticPageText,
+  staticPageTitleKey,
+} from '../../lib/static-pages';
+import { loadStorefront } from '../../lib/storefront';
+
+const requested = Astro.url.searchParams.get('lang');
+if (requested === 'bn' || requested === 'en') {
+  Astro.cookies.set('locale', requested, {
+    path: '/',
+    sameSite: 'lax',
+    maxAge: 60 * 60 * 24 * 365,
+  });
+}
+
+const { value: db, count } = countRoundTrips(env.DB);
+const { config } = await loadStorefront(db);
+const locale = resolveLocale(
+  config.locale.default,
+  config.locale.available,
+  requested,
+  Astro.cookies.get('locale')?.value,
+);
+
+const slug = Astro.params.slug ?? '';
+if (!isStaticPageSlug(slug) || !hasStaticPageContent(config.pages[slug])) {
+  return Astro.rewrite('/404');
+}
+
+// Plain text only: Astro escapes it on render, so HTML/script text stays text.
+const text = staticPageText(config.pages[slug], locale);
+const title = t(locale, staticPageTitleKey(slug));
+logQueryCount('page', count());
+
+const shopName = config.name[locale] || config.name.en;
+---
+
+<StorefrontLayout
+  title={`${title} · ${shopName}`}
+  description={text}
+  locale={locale}
+  config={config}
+>
+  <article class="card mx-auto max-w-3xl p-6">
+    <h1 class="text-2xl font-semibold">{title}</h1>
+    <div class="mt-4 whitespace-pre-line text-sm leading-7">{text}</div>
+  </article>
+</StorefrontLayout>

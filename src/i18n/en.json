@@ -445,6 +445,8 @@
       "pageDeliveryBn": "Delivery page (Bangla)",
       "pageReturnsEn": "Returns page (English)",
       "pageReturnsBn": "Returns page (Bangla)",
+      "pageEn": "English",
+      "pageBn": "Bangla",
       "sections": "Homepage sections",
       "sectionsHint": "Reorder the homepage without editing code.",
       "removeSection": "Remove",
@@ -564,7 +566,13 @@
     "quantity": "Quantity",
     "from": "From",
     "messenger": "Messenger",
-    "whatsapp": "WhatsApp"
+    "whatsapp": "WhatsApp",
+    "information": "Information"
+  },
+  "pages": {
+    "about": { "title": "About us" },
+    "delivery": { "title": "Delivery" },
+    "returns": { "title": "Returns" }
   },
   "cart": {
     "title": "Cart",

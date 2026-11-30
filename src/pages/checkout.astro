@@ -43,11 +43,8 @@ const shopName = config.name[locale] || config.name.en;
   description={t(locale, 'checkout.summary')}
   locale={locale}
   config={config}
+  noindex
 >
-  <Fragment slot="head">
-    <meta name="robots" content="noindex" />
-  </Fragment>
-
   <CheckoutForm
     client:load
     locale={locale}

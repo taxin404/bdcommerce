@@ -65,6 +65,7 @@ if (!unavailable) {
 logQueryCount('order', count());
 
 Astro.response.headers.set('Cache-Control', 'no-store');
+Astro.response.headers.set('Referrer-Policy', 'no-referrer');
 const shopName = config.name[locale] || config.name.en;
 const qtyLabel = (qty: number) =>
   config.currency.bnDigits ? toBanglaDigits(qty) : String(qty);
@@ -101,9 +102,8 @@ const title = order
   : `${t(locale, 'order.title')} · ${number}`;
 ---
 
-<StorefrontLayout title={`${title} · ${shopName}`} locale={locale} config={config}>
+<StorefrontLayout title={`${title} · ${shopName}`} locale={locale} config={config} noindex>
   <Fragment slot="head">
-    <meta name="robots" content="noindex" />
     <meta name="referrer" content="no-referrer" />
   </Fragment>
 

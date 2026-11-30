@@ -520,6 +520,7 @@
     "sortPriceAsc": "Price: low to high",
     "sortPriceDesc": "Price: high to low",
     "results": "{count} products",
+    "showing": "Showing {count} products",
     "nextPage": "Next page",
     "firstPage": "Back to first page",
     "inStock": "In stock",

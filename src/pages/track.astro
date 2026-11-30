@@ -75,6 +75,7 @@ if (!unavailable && Astro.request.method === 'POST') {
 
 logQueryCount('track', count());
 Astro.response.headers.set('Cache-Control', 'no-store');
+Astro.response.headers.set('Referrer-Policy', 'no-referrer');
 const shopName = config.name[locale] || config.name.en;
 const qtyLabel = (qty: number) =>
   config.currency.bnDigits ? toBanglaDigits(qty) : String(qty);
@@ -100,9 +101,9 @@ const statusKeys: Record<string, string> = {
   description={t(locale, 'track.text')}
   locale={locale}
   config={config}
+  noindex
 >
   <Fragment slot="head">
-    <meta name="robots" content="noindex" />
     <meta name="referrer" content="no-referrer" />
   </Fragment>
 

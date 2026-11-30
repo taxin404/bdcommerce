@@ -30,6 +30,8 @@ const readOnlyFiles = [
   'src/pages/admin/coupons.astro',
   'src/pages/admin/blocklist.astro',
   'src/pages/img/[...key].ts',
+  'src/pages/sitemap.xml.ts',
+  'src/pages/robots.txt.ts',
   'src/pages/api/[...route].ts',
   'src/components/admin/CourierPanel.astro',
   'src/components/AdminProductForm.astro',

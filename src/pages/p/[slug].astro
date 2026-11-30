@@ -167,6 +167,7 @@ const mainImage = images[0]
 const mainImageLarge = images[0]
   ? imageUrl(images[0].r2_key, 'full', publicUrl)
   : '/placeholder.svg';
+const ogImage = new URL(mainImage, Astro.url.origin).href;
 
 const canonical = new URL(`/p/${product.slug}`, Astro.url.origin).href;
 const jsonLdImages = images.length
@@ -191,7 +192,16 @@ const jsonLd = serializeJsonLd(
 const shopName = config.name[locale] || config.name.en;
 ---
 
-<StorefrontLayout title={`${title} · ${shopName}`} description={description} locale={locale} config={config}>
+<StorefrontLayout
+  title={`${title} · ${shopName}`}
+  description={description}
+  locale={locale}
+  config={config}
+  canonical={canonical}
+  ogType="product"
+  ogImage={ogImage}
+  ogPrice={{ amount: displayPrice, currency: config.currency.code }}
+>
   <Fragment slot="head">
     <script type="application/ld+json" set:html={jsonLd} />
   </Fragment>

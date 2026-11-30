@@ -234,6 +234,18 @@ const contactSchema = z.object({
   address: localizedTextSchema,
 });
 
+/** Plain text only: rendered escaped with preserved line breaks, never as HTML. */
+export const staticPageSchema = z.object({
+  en: z.string().max(20_000),
+  bn: z.string().max(20_000),
+});
+
+const pagesSchema = z.object({
+  about: staticPageSchema,
+  delivery: staticPageSchema,
+  returns: staticPageSchema,
+});
+
 const imagesSchema = z.object({
   address: imageAddressSchema.default(''),
 });
@@ -258,6 +270,7 @@ export const siteConfigSchema = z.object({
   tracking: trackingSchema,
   fraud: fraudSchema,
   contact: contactSchema,
+  pages: pagesSchema,
 });
 
 export type SiteConfig = z.infer<typeof siteConfigSchema>;
@@ -295,6 +308,13 @@ function normalizeLegacyBase(base: SiteConfig): Record<string, unknown> {
     inventory: isPlainObject(raw.inventory)
       ? raw.inventory
       : { lowStockThreshold: 5 },
+    pages: isPlainObject(raw.pages)
+      ? raw.pages
+      : {
+          about: { en: '', bn: '' },
+          delivery: { en: '', bn: '' },
+          returns: { en: '', bn: '' },
+        },
   };
 }
 

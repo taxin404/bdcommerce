@@ -520,6 +520,7 @@
     "sortPriceAsc": "দাম: কম থেকে বেশি",
     "sortPriceDesc": "দাম: বেশি থেকে কম",
     "results": "{count}টি পণ্য",
+    "showing": "{count}টি পণ্য দেখানো হচ্ছে",
     "nextPage": "পরের পৃষ্ঠা",
     "firstPage": "প্রথম পৃষ্ঠায় ফিরুন",
     "inStock": "স্টকে আছে",

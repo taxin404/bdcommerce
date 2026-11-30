@@ -11,6 +11,7 @@ export interface ShopCursor {
 export interface ShopQuery {
   q: string;
   category: string | null;
+  featured: boolean;
   sort: ShopSort;
   cursor: ShopCursor | null;
 }
@@ -67,7 +68,23 @@ export function parseShopQuery(params: URLSearchParams): ShopQuery {
   return {
     q,
     category,
+    featured: params.get('featured') === '1',
     sort: parseShopSort(params.get('sort')),
     cursor: decodeCursor(params.get('cursor')),
   };
+}
+
+/**
+ * A single-category listing is a real landing page and stays indexable. Any
+ * search, sort, featured facet, or pagination makes it a filtered URL:
+ * `noindex, follow` with the clean /shop canonical.
+ */
+export function isShopIndexable(query: ShopQuery): boolean {
+  return !query.q && !query.featured && !query.cursor && query.sort === 'new';
+}
+
+export function shopCanonicalPath(query: ShopQuery): string {
+  return isShopIndexable(query) && query.category
+    ? `/shop?category=${encodeURIComponent(query.category)}`
+    : '/shop';
 }

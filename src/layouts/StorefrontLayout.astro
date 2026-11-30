@@ -4,6 +4,7 @@ import CartWidget from '../components/cart/CartWidget';
 import type { SiteConfig } from '../lib/config';
 import type { Locale } from '../lib/i18n';
 import { t } from '../lib/i18n';
+import { absoluteUrl, buildAlternates, truncateMeta } from '../lib/seo';
 import { themeStyle } from '../lib/theme';
 
 interface Props {
@@ -11,16 +12,36 @@ interface Props {
   description?: string;
   locale: Locale;
   config: SiteConfig;
+  /** Absolute canonical URL. Defaults to the current path without the query. */
+  canonical?: string;
+  ogImage?: string;
+  ogType?: 'website' | 'product' | 'article';
+  ogPrice?: { amount: number; currency: string } | null;
+  noindex?: boolean;
 }
 
-const { title, description, locale, config } = Astro.props;
+const {
+  title,
+  description,
+  locale,
+  config,
+  canonical,
+  ogImage,
+  ogType = 'website',
+  ogPrice = null,
+  noindex = false,
+} = Astro.props;
 const otherLocale: Locale = locale === 'bn' ? 'en' : 'bn';
 const langUrl = new URL(Astro.url);
 langUrl.searchParams.set('lang', otherLocale);
 
 const shopName = config.name[locale] || config.name.en;
 const tagline = config.tagline[locale] || config.tagline.en;
-const descriptionText = description ?? tagline;
+const descriptionText = truncateMeta(description ?? tagline);
+const canonicalUrl = canonical ?? new URL(Astro.url.pathname, Astro.url.origin).href;
+const robotsContent = noindex ? 'noindex, follow' : 'index, follow';
+const alternates = buildAlternates(canonicalUrl, config.locale.available);
+const ogImageUrl = absoluteUrl(ogImage ?? (config.logo || '/logo.svg'), Astro.url.origin);
 const searchQuery = Astro.url.pathname === '/shop' ? (Astro.url.searchParams.get('q') ?? '') : '';
 const hasContact = Boolean(config.contact.phone || config.contact.email);
 const socials = [
@@ -42,8 +63,32 @@ const socials = [
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <meta name="generator" content={Astro.generator} />
     <meta name="description" content={descriptionText} />
+    <meta name="robots" content={robotsContent} />
     <meta name="theme-color" content={config.theme.primary} />
     <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+    <link rel="canonical" href={canonicalUrl} />
+    {alternates.map((alternate) => (
+      <link rel="alternate" hreflang={alternate.hreflang} href={alternate.href} />
+    ))}
+    <meta property="og:type" content={ogType} />
+    <meta property="og:site_name" content={shopName} />
+    <meta property="og:title" content={title} />
+    <meta property="og:description" content={descriptionText} />
+    <meta property="og:url" content={canonicalUrl} />
+    <meta property="og:image" content={ogImageUrl} />
+    <meta property="og:image:alt" content={shopName} />
+    {
+      ogPrice && (
+        <>
+          <meta property="product:price:amount" content={String(ogPrice.amount)} />
+          <meta property="product:price:currency" content={ogPrice.currency} />
+        </>
+      )
+    }
+    <meta name="twitter:card" content="summary_large_image" />
+    <meta name="twitter:title" content={title} />
+    <meta name="twitter:description" content={descriptionText} />
+    <meta name="twitter:image" content={ogImageUrl} />
     <title>{title}</title>
     <slot name="head" />
   </head>

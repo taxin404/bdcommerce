@@ -6,5 +6,10 @@
   --color-border: #fde68a;
   --color-primary-contrast: #ffffff;
   --color-accent-contrast: #111827;
+  --color-primary-text: var(--color-primary);
+  --color-success: #047857;
+  --color-warning: #b45309;
+  --color-danger: #be123c;
   --shadow-card: 0 2px 0 #111827;
+  color-scheme: light;
 }

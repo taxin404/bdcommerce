@@ -145,7 +145,7 @@ const pageLinks = publishedStaticPages(config).map((slug) => ({
       <div class="mx-auto flex max-w-6xl flex-wrap items-center gap-x-3 gap-y-3 px-4 py-3 sm:gap-x-5">
         <a
           href="/"
-          class="flex items-center gap-2 text-lg font-semibold text-[var(--color-primary)]"
+          class="flex items-center gap-2 text-lg font-semibold text-[var(--color-primary-text)]"
         >
           {config.logo && (
             <img src={config.logo} alt="" class="h-8 w-auto max-w-32 object-contain" />
@@ -154,9 +154,9 @@ const pageLinks = publishedStaticPages(config).map((slug) => ({
         </a>
 
         <nav class="flex items-center gap-4 text-sm">
-          <a href="/" class="hover:text-[var(--color-primary)]">{t(locale, 'common.home')}</a>
-          <a href="/shop" class="hover:text-[var(--color-primary)]">{t(locale, 'common.shop')}</a>
-          <a href="/orders" class="hover:text-[var(--color-primary)]">{t(locale, 'myOrders.title')}</a>
+          <a href="/" class="hover:text-[var(--color-primary-text)]">{t(locale, 'common.home')}</a>
+          <a href="/shop" class="hover:text-[var(--color-primary-text)]">{t(locale, 'common.shop')}</a>
+          <a href="/orders" class="hover:text-[var(--color-primary-text)]">{t(locale, 'myOrders.title')}</a>
         </nav>
 
         <form action="/shop" method="get" role="search" class="order-last flex w-full min-w-0 items-center gap-2 sm:order-none sm:ml-auto sm:w-auto sm:max-w-xs">
@@ -179,15 +179,20 @@ const pageLinks = publishedStaticPages(config).map((slug) => ({
           locale={locale}
           symbol={config.currency.symbol}
           bnDigits={config.currency.bnDigits}
+          freeShippingOver={config.shipping.freeShippingOver}
         />
 
-        <a
-          href={langUrl.pathname + langUrl.search}
-          class="rounded-full border border-[var(--color-border)] px-2.5 py-1 text-xs font-semibold uppercase"
-          hreflang={otherLocale}
-        >
-          {otherLocale}
-        </a>
+        {
+          config.locale.available.length > 1 && (
+            <a
+              href={langUrl.pathname + langUrl.search}
+              class="rounded-full border border-[var(--color-border)] px-2.5 py-1 text-xs font-semibold uppercase"
+              hreflang={otherLocale}
+            >
+              {otherLocale}
+            </a>
+          )
+        }
       </div>
     </header>
 
@@ -198,7 +203,7 @@ const pageLinks = publishedStaticPages(config).map((slug) => ({
     <footer class="mt-12 border-t border-[var(--color-border)] bg-[var(--color-surface)]">
       <div class="mx-auto grid max-w-6xl gap-6 px-4 py-8 text-sm sm:grid-cols-2">
         <div>
-          <p class="font-semibold text-[var(--color-primary)]">{shopName}</p>
+          <p class="font-semibold text-[var(--color-primary-text)]">{shopName}</p>
           <p class="mt-1 text-muted">{tagline}</p>
         </div>
         {
@@ -206,14 +211,14 @@ const pageLinks = publishedStaticPages(config).map((slug) => ({
             <div class="sm:text-right">
               {config.contact.phone && (
                 <p>
-                  <a href={`tel:${config.contact.phone}`} class="hover:text-[var(--color-primary)]">
+                  <a href={`tel:${config.contact.phone}`} class="hover:text-[var(--color-primary-text)]">
                     {config.contact.phone}
                   </a>
                 </p>
               )}
               {config.contact.email && (
                 <p>
-                  <a href={`mailto:${config.contact.email}`} class="hover:text-[var(--color-primary)]">
+                  <a href={`mailto:${config.contact.email}`} class="hover:text-[var(--color-primary-text)]">
                     {config.contact.email}
                   </a>
                 </p>
@@ -229,7 +234,7 @@ const pageLinks = publishedStaticPages(config).map((slug) => ({
             class="mx-auto flex max-w-6xl flex-wrap gap-4 px-4 pb-4 text-sm"
           >
             {pageLinks.map((page) => (
-              <a href={`/page/${page.slug}`} class="hover:text-[var(--color-primary)]">
+              <a href={`/page/${page.slug}`} class="hover:text-[var(--color-primary-text)]">
                 {page.label}
               </a>
             ))}
@@ -244,7 +249,7 @@ const pageLinks = publishedStaticPages(config).map((slug) => ({
                 href={social.href}
                 rel="noopener noreferrer"
                 target="_blank"
-                class="hover:text-[var(--color-primary)]"
+                class="hover:text-[var(--color-primary-text)]"
               >
                 {social.label}
               </a>

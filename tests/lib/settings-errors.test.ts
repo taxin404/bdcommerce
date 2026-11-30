@@ -3,10 +3,12 @@ import defaultConfig from '../../site.config';
 import { settingsUpdateSchema } from '../../src/lib/admin-settings';
 import { DEFAULT_HOME_SECTIONS, parseHomeSections } from '../../src/lib/sections';
 import { formatIssues, labelForPath, type SettingsIssue } from '../../src/lib/settings-errors';
-import { buildSettingsLabels } from '../../src/lib/settings-labels';
+import { buildSettingsLabels, buildSettingsMessages } from '../../src/lib/settings-labels';
 
 const en = buildSettingsLabels('en');
 const bn = buildSettingsLabels('bn');
+const enMessages = buildSettingsMessages('en');
+const bnMessages = buildSettingsMessages('bn');
 
 function issuesFor(input: unknown): SettingsIssue[] {
   const result = settingsUpdateSchema.safeParse(input);
@@ -25,14 +27,26 @@ function payments(overrides: Record<string, unknown>) {
 }
 
 describe('settings validation -> readable field errors', () => {
-  it('names the social field and keeps the server problem', () => {
+  it('names the social field and localizes the server problem', () => {
     const issues = issuesFor({
       social: { ...defaultConfig.social, facebook: 'facebook.com/shop' },
     });
-    expect(formatIssues(issues, en)).toEqual([
-      'Facebook: Expected a site-relative path or an http(s) URL',
+    expect(formatIssues(issues, en, enMessages)).toEqual([
+      'Facebook: Enter a site path or an http(s) link.',
     ]);
-    expect(formatIssues(issues, bn)[0]?.startsWith('ফেসবুক:')).toBe(true);
+    expect(formatIssues(issues, bn, bnMessages)[0]).toBe(
+      'ফেসবুক: সাইটের পাথ বা http(s) লিংক দিন।',
+    );
+  });
+
+  it('falls back to a localized generic message for unknown Zod text', () => {
+    expect(
+      formatIssues(
+        [{ path: 'name.en', message: 'Some future Zod wording' }],
+        en,
+        enMessages,
+      ),
+    ).toEqual(['Name (English): Please check this value.']);
   });
 
   it('names enabled wallet numbers, including the wallet name', () => {
@@ -44,8 +58,8 @@ describe('settings validation -> readable field errors', () => {
     expect(issues).toEqual([
       { path: 'payments.bkash.number', message: 'An enabled wallet needs a number' },
     ]);
-    expect(formatIssues(issues, en)).toEqual([
-      'bKash Wallet number: An enabled wallet needs a number',
+    expect(formatIssues(issues, en, enMessages)).toEqual([
+      'bKash Wallet number: An enabled wallet needs a mobile number.',
     ]);
   });
 

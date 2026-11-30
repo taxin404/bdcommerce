@@ -141,13 +141,13 @@ export default function MyOrders({ locale, symbol, bnDigits }: Props) {
       </div>
 
       {error && (
-        <p class="text-sm" role="alert" style="color:#be123c">
+        <p class="text-sm" role="alert" style="color:var(--color-danger)">
           {error}
         </p>
       )}
 
       {orders && orders.length === 0 && (
-        <p class="text-sm" role="alert" style="color:#be123c">
+        <p class="text-sm" role="alert" style="color:var(--color-danger)">
           {t(locale, 'myOrders.notFound')}
         </p>
       )}

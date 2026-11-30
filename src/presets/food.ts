@@ -13,10 +13,27 @@ export const foodPreset: BusinessPreset = {
     { slug: 'spices', name: 'Spices', name_bn: 'মসলা', parent: 'food', sort: 2 },
   ],
   attributeFields: [
-    { key: 'origin', label: { en: 'Origin', bn: 'উৎস' } },
-    { key: 'unit', label: { en: 'Packaging', bn: 'প্যাকেজিং' } },
-    { key: 'shelf_life', label: { en: 'Shelf life', bn: 'মেয়াদ' } },
-    { key: 'weight', label: { en: 'Weight', bn: 'ওজন' }, options: ['250g', '500g', '1kg'] },
+    {
+      key: 'origin',
+      label: { en: 'Origin', bn: 'উৎস' },
+      categories: ['ghee-honey'],
+    },
+    {
+      key: 'unit',
+      label: { en: 'Packaging', bn: 'প্যাকেজিং' },
+      categories: ['spices'],
+    },
+    {
+      key: 'shelf_life',
+      label: { en: 'Shelf life', bn: 'মেয়াদ' },
+      categories: ['ghee-honey', 'spices'],
+    },
+    {
+      key: 'weight',
+      label: { en: 'Weight', bn: 'ওজন' },
+      options: ['250g', '500g', '1kg'],
+      categories: ['ghee-honey', 'spices'],
+    },
   ],
   products: [
     {

@@ -15,6 +15,8 @@ export interface PresetAttributeField {
   key: string;
   label: PresetText;
   options?: string[];
+  /** Category slugs this field applies to; omit for every category in the preset. */
+  categories?: string[];
 }
 
 export interface PresetVariant {

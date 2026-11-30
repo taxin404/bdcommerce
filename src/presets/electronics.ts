@@ -19,10 +19,26 @@ export const electronicsPreset: BusinessPreset = {
     },
   ],
   attributeFields: [
-    { key: 'bluetooth', label: { en: 'Bluetooth', bn: 'ব্লুটুথ' } },
-    { key: 'battery', label: { en: 'Battery', bn: 'ব্যাটারি' } },
-    { key: 'charging', label: { en: 'Charging', bn: 'চার্জিং' } },
-    { key: 'warranty', label: { en: 'Warranty', bn: 'ওয়ারেন্টি' } },
+    {
+      key: 'bluetooth',
+      label: { en: 'Bluetooth', bn: 'ব্লুটুথ' },
+      categories: ['audio'],
+    },
+    {
+      key: 'battery',
+      label: { en: 'Battery', bn: 'ব্যাটারি' },
+      categories: ['audio', 'accessories'],
+    },
+    {
+      key: 'charging',
+      label: { en: 'Charging', bn: 'চার্জিং' },
+      categories: ['audio', 'accessories'],
+    },
+    {
+      key: 'warranty',
+      label: { en: 'Warranty', bn: 'ওয়ারেন্টি' },
+      categories: ['audio', 'accessories'],
+    },
   ],
   products: [
     {

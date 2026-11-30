@@ -5,6 +5,29 @@ import { t, type Locale } from './i18n';
  * inject the result as JSON so the client bundle does not need every
  * translation.
  */
+const SETTINGS_MESSAGE_KEYS: Record<string, string> = {
+  'Expected a site-relative path or an http(s) URL': 'admin.errors.invalid_url',
+  'An enabled wallet needs a number': 'admin.errors.wallet_number_required',
+  'Expected a 6-digit hex colour': 'admin.errors.invalid_color',
+  'Expected a CSS length such as 0.75rem': 'admin.errors.invalid_length',
+  'Zone ids must be unique': 'admin.errors.unique_zones',
+  'The fallback zone must be one of the zones': 'admin.errors.fallback_zone',
+  'Every district must map to an existing zone': 'admin.errors.district_zone',
+  'Use an https image address without a trailing slash': 'admin.errors.image_address',
+  'Expected a numeric Meta Pixel ID': 'admin.errors.pixel_id',
+};
+
+/** Localized field problems; the client bundle only gets the strings in use. */
+export function buildSettingsMessages(locale: Locale): Record<string, string> {
+  const messages: Record<string, string> = {
+    __fallback: t(locale, 'admin.errors.invalid_field'),
+  };
+  for (const [message, key] of Object.entries(SETTINGS_MESSAGE_KEYS)) {
+    messages[message] = t(locale, key);
+  }
+  return messages;
+}
+
 export function buildSettingsLabels(locale: Locale): Record<string, string> {
   const label = (key: string) => t(locale, key);
 

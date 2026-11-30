@@ -17,6 +17,7 @@ if (requested === 'bn' || requested === 'en') {
   Astro.cookies.set('locale', requested, {
     path: '/',
     sameSite: 'lax',
+    secure: Astro.url.protocol === 'https:',
     maxAge: 60 * 60 * 24 * 365,
   });
 }
@@ -209,15 +210,15 @@ const pixelId = pixelIdFromConfig(config);
   </Fragment>
 
   <nav aria-label="Breadcrumb" class="text-muted mb-4 flex flex-wrap gap-1 text-sm">
-    <a href="/" class="hover:text-[var(--color-primary)]">{t(locale, 'storefront.breadcrumbHome')}</a>
+    <a href="/" class="hover:text-[var(--color-primary-text)]">{t(locale, 'storefront.breadcrumbHome')}</a>
     <span aria-hidden="true">/</span>
-    <a href="/shop" class="hover:text-[var(--color-primary)]">{t(locale, 'storefront.breadcrumbShop')}</a>
+    <a href="/shop" class="hover:text-[var(--color-primary-text)]">{t(locale, 'storefront.breadcrumbShop')}</a>
     {categoryName && product.category_slug && (
       <>
         <span aria-hidden="true">/</span>
         <a
           href={`/shop?category=${product.category_slug}`}
-          class="hover:text-[var(--color-primary)]"
+          class="hover:text-[var(--color-primary-text)]"
         >
           {categoryName}
         </a>
@@ -276,7 +277,7 @@ const pixelId = pixelIdFromConfig(config);
       <h1 class="text-2xl font-semibold sm:text-3xl">{title}</h1>
 
       <p class="mt-3 flex flex-wrap items-baseline gap-3" aria-live="polite">
-        <span id="product-price" class="text-2xl font-bold text-[var(--color-primary)]">
+        <span id="product-price" class="text-2xl font-bold text-[var(--color-primary-text)]">
           {money(displayPrice)}
         </span>
         {product.compare_at_price !== null && (
@@ -355,6 +356,7 @@ const pixelId = pixelIdFromConfig(config);
           id: product.id,
           slug: product.slug,
           title,
+          title_bn: product.title_bn,
           price: displayPrice,
           image: mainImage,
         }}

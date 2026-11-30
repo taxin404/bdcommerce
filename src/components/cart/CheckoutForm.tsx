@@ -612,7 +612,7 @@ export default function CheckoutForm({
               </div>
             )}
             {couponError && (
-              <p class="mt-2 text-sm" role="alert" style="color:#be123c">
+              <p class="mt-2 text-sm" role="alert" style="color:var(--color-danger)">
                 {couponError}
               </p>
             )}
@@ -620,12 +620,12 @@ export default function CheckoutForm({
           )}
 
           {priceError && (
-            <p class="text-sm" role="alert" style="color:#be123c">
+            <p class="text-sm" role="alert" style="color:var(--color-danger)">
               {priceError}
             </p>
           )}
           {error && (
-            <p class="text-sm" role="alert" style="color:#be123c">
+            <p class="text-sm" role="alert" style="color:var(--color-danger)">
               {error}
             </p>
           )}

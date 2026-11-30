@@ -60,6 +60,7 @@ export function addCartLine(input: {
   qty: number;
   slug: string;
   title: string;
+  titleBn: string | null;
   variantTitle: string | null;
   unitPrice: number;
   image: string | null;
@@ -71,6 +72,7 @@ export function addCartLine(input: {
     qty: input.qty,
     slug: input.slug,
     title: input.title,
+    title_bn: input.titleBn,
     variant_title: input.variantTitle,
     unit_price: input.unitPrice,
     image: input.image,

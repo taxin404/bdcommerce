@@ -4,7 +4,7 @@ import AdminLayout from '../../layouts/AdminLayout.astro';
 import PresetPicker from '../../components/admin/PresetPicker.astro';
 import { resolveAdminLocale } from '../../lib/admin-locale';
 import { loadAdminSettings } from '../../lib/admin-settings';
-import { buildSettingsLabels } from '../../lib/settings-labels';
+import { buildSettingsLabels, buildSettingsMessages } from '../../lib/settings-labels';
 import { BD_GEO } from '../../lib/geo';
 import { t } from '../../lib/i18n';
 import {
@@ -20,6 +20,7 @@ if (requested === 'bn' || requested === 'en') {
   Astro.cookies.set('admin_locale', requested, {
     path: '/',
     sameSite: 'lax',
+    secure: Astro.url.protocol === 'https:',
     maxAge: 60 * 60 * 24 * 365,
   });
 }
@@ -49,6 +50,10 @@ const missingSections = SECTION_TYPES.filter(
 const sectionLabel = (type: SectionType) => t(locale, `admin.settings.sectionTypes.${type}`);
 const themeJson = JSON.stringify(config.theme).replace(/</g, '\\u003c');
 const settingsLabelsJson = JSON.stringify(buildSettingsLabels(locale)).replace(
+  /</g,
+  '\\u003c',
+);
+const settingsMessagesJson = JSON.stringify(buildSettingsMessages(locale)).replace(
   /</g,
   '\\u003c',
 );
@@ -558,6 +563,7 @@ const settingsLabelsJson = JSON.stringify(buildSettingsLabels(locale)).replace(
   </div>
 
   <script type="application/json" id="settings-field-labels" set:html={settingsLabelsJson}></script>
+  <script type="application/json" id="settings-field-messages" set:html={settingsMessagesJson}></script>
 </AdminLayout>
 
 

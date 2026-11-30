@@ -16,6 +16,18 @@
       return {};
     }
   })();
+  const fieldMessages = (() => {
+    const node = document.getElementById('settings-field-messages');
+    if (!node?.textContent) return {} as Record<string, string>;
+    try {
+      const parsed = JSON.parse(node.textContent) as unknown;
+      return typeof parsed === 'object' && parsed !== null && !Array.isArray(parsed)
+        ? (parsed as Record<string, string>)
+        : {};
+    } catch {
+      return {};
+    }
+  })();
   const logoInput = document.getElementById('logo-value') as HTMLInputElement | null;
   const logoFile = document.getElementById('logo-file') as HTMLInputElement | null;
   const logoButton = document.getElementById('logo-upload') as HTMLButtonElement | null;
@@ -574,7 +586,7 @@
           Array.isArray(issues) &&
           issues.length > 0
         ) {
-          const lines = formatIssues(issues, fieldLabels);
+          const lines = formatIssues(issues, fieldLabels, fieldMessages);
           showStatusLines(lines, true);
           const first = issues.find((issue) => inputForPath(issue.path));
           if (first) highlightInput(inputForPath(first.path));

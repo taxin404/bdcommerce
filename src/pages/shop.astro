@@ -24,6 +24,7 @@ if (requested === 'bn' || requested === 'en') {
   Astro.cookies.set('locale', requested, {
     path: '/',
     sameSite: 'lax',
+    secure: Astro.url.protocol === 'https:',
     maxAge: 60 * 60 * 24 * 365,
   });
 }
@@ -190,9 +191,9 @@ const publicUrl = resolveImageBase(config.images.address, env.R2_PUBLIC_URL);
   noindex={!indexable}
 >
   <nav aria-label="Breadcrumb" class="text-muted mb-4 text-sm">
-    <a href="/" class="hover:text-[var(--color-primary)]">{t(locale, 'storefront.breadcrumbHome')}</a>
+    <a href="/" class="hover:text-[var(--color-primary-text)]">{t(locale, 'storefront.breadcrumbHome')}</a>
     <span aria-hidden="true"> / </span>
-    <a href="/shop" class="hover:text-[var(--color-primary)]">{t(locale, 'storefront.breadcrumbShop')}</a>
+    <a href="/shop" class="hover:text-[var(--color-primary-text)]">{t(locale, 'storefront.breadcrumbShop')}</a>
     {selectedCategory && (
       <>
         <span aria-hidden="true"> / </span>
@@ -273,7 +274,7 @@ const publicUrl = resolveImageBase(config.images.address, env.R2_PUBLIC_URL);
           'rounded-full px-3 py-1',
           query.sort === option.value
             ? 'bg-[var(--color-primary)] text-[var(--color-primary-contrast)]'
-            : 'text-[var(--color-muted)] hover:text-[var(--color-primary)]',
+            : 'text-[var(--color-muted)] hover:text-[var(--color-primary-text)]',
         ]}
       >
         {option.label}

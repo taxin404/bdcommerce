@@ -251,7 +251,7 @@ export default function PaymentMethods({
       )}
 
       {options.length === 0 && (
-        <p class="mt-3 text-sm" role="alert" style="color:#be123c">
+        <p class="mt-3 text-sm" role="alert" style="color:var(--color-danger)">
           {t(locale, 'checkout.paymentUnavailable')}
         </p>
       )}

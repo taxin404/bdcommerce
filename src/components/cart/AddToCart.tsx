@@ -18,6 +18,7 @@ interface Props {
     id: number;
     slug: string;
     title: string;
+    title_bn: string | null;
     price: number;
     image: string | null;
   };
@@ -82,6 +83,7 @@ export default function AddToCart({
       qty: quantity,
       slug: product.slug,
       title: product.title,
+      titleBn: product.title_bn,
       variantTitle: variant?.title ?? null,
       unitPrice: variant?.price ?? product.price,
       image: product.image,
@@ -127,7 +129,7 @@ export default function AddToCart({
       </div>
 
       {message && (
-        <p class="mt-3 text-sm" role="status" style="color:#047857">
+        <p class="mt-3 text-sm" role="status" style="color:var(--color-success)">
           {message}{' '}
           <a href="/cart" class="underline">
             {t(locale, 'cart.viewCart')}
@@ -135,7 +137,7 @@ export default function AddToCart({
         </p>
       )}
       {error && (
-        <p class="mt-3 text-sm" role="alert" style="color:#be123c">
+        <p class="mt-3 text-sm" role="alert" style="color:var(--color-danger)">
           {error}
         </p>
       )}

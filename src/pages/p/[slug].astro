@@ -6,6 +6,7 @@ import { t } from '../../lib/i18n';
 import { imageUrl, resolveImageBase } from '../../lib/image';
 import { pickLocalized, resolveLocale } from '../../lib/locale';
 import { formatBdt, toBanglaDigits } from '../../lib/money';
+import { pixelIdFromConfig } from '../../lib/pixel';
 import { isProductInStock, pickDefaultVariant } from '../../lib/product';
 import { countCalls, logQueryCount } from '../../lib/query-log';
 import { buildProductJsonLd, serializeJsonLd } from '../../lib/structured-data';
@@ -190,6 +191,7 @@ const jsonLd = serializeJsonLd(
 );
 
 const shopName = config.name[locale] || config.name.en;
+const pixelId = pixelIdFromConfig(config);
 ---
 
 <StorefrontLayout
@@ -364,6 +366,7 @@ const shopName = config.name[locale] || config.name.en;
           sku: variant.sku,
         }))}
         trackStock={stockTracked}
+        currency={config.currency.code}
       />
 
       {description && (
@@ -389,6 +392,30 @@ const shopName = config.name[locale] || config.name.en;
     </section>
   </div>
 </StorefrontLayout>
+
+{
+  pixelId && (
+    <script
+      is:inline
+      define:vars={{
+        contentId: product.slug,
+        contentName: title,
+        value: displayPrice,
+        currency: config.currency.code,
+      }}
+    >
+      if (typeof window.fbq === 'function') {
+        window.fbq('track', 'ViewContent', {
+          content_ids: [contentId],
+          content_type: 'product',
+          content_name: contentName,
+          value,
+          currency,
+        });
+      }
+    </script>
+  )
+}
 
 <script>
   const mainImage = document.getElementById('product-image') as HTMLImageElement | null;

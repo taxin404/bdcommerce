@@ -22,8 +22,14 @@ TURNSTILE_SECRET_KEY=
 STEADFAST_API_KEY=
 STEADFAST_SECRET_KEY=
 
-# Optional secrets for later phases (Facebook CAPI) will be documented here when
-# that integration is added.
+# Optional. Meta Conversions API. Server-side Purchase events are sent from the
+# Worker only when this token is set AND a Pixel ID is configured in Admin >
+# Settings. Personal fields (email, phone, name, district) are SHA-256 hashed
+# before they leave the Worker. This value must never reach the browser. Leave
+# it blank to send no server events.
+# FB_CAPI_ACCESS_TOKEN=
+# Optional. Meta Test Events code, for testing only. Remove it in production.
+# FB_CAPI_TEST_EVENT_CODE=
 
 # Optional plain variable, not a secret. Set it only after enabling R2 public
 # access (r2.dev or a custom domain), then set the same value in the deployed

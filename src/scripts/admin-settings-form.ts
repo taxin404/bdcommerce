@@ -93,6 +93,8 @@
       'fraud.orderLimitPerPhone24h': '#fraud-phone-limit',
       'fraud.orderLimitPerIp24h': '#fraud-ip-limit',
       'fraud.advancePaymentForFlaggedPhones': '#fraud-advance',
+      'tracking.fbPixelId': 'input[name=tracking_fb_pixel_id]',
+      'tracking.capi': '#tracking-capi',
     };
 
     if (exact[path]) return document.querySelector<HTMLElement>(exact[path]);
@@ -527,6 +529,11 @@
         messenger: value('social_messenger'),
         whatsapp: value('social_whatsapp'),
         instagram: value('social_instagram'),
+      },
+      tracking: {
+        fbPixelId: value('tracking_fb_pixel_id'),
+        capi:
+          (document.getElementById('tracking-capi') as HTMLInputElement | null)?.checked ?? false,
       },
       home_sections: sections,
     };

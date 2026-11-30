@@ -226,6 +226,24 @@ to disable Turnstile, or set real keys to enforce it at checkout. The official
 always-pass test keys are listed in `.dev.vars.example` comments; copy them into
 a git-ignored `.dev.vars` for local testing only.
 
+### Optional settings
+
+| Name | Where | Effect when set | Effect when unset |
+| --- | --- | --- | --- |
+| `TURNSTILE_SITE_KEY` / `TURNSTILE_SECRET_KEY` | secrets | Turnstile is enforced at checkout (only when **both** are set) | Checkout works normally, no bot check |
+| `STEADFAST_API_KEY` / `STEADFAST_SECRET_KEY` | secrets | Courier send/refresh buttons appear on the order page | Every courier button is hidden |
+| `FB_CAPI_ACCESS_TOKEN` | secret | Server-side Meta Purchase events (Conversions API) are sent from the Worker | Only the browser Pixel runs |
+| `FB_CAPI_TEST_EVENT_CODE` | secret | Server events appear in Meta's Test Events tool (testing only) | Real events only |
+| `R2_PUBLIC_URL` | variable | Images load straight from public R2 (r2.dev or a custom domain) | Images stream through the Worker `/img/*` route |
+
+**Facebook data and consent:** the Meta Pixel runs only when you enter a Pixel ID
+in Admin → Settings, and the Conversions API sends server-side `Purchase` events
+only when `FB_CAPI_ACCESS_TOKEN` is also set. When they run, order and customer
+details (email, phone, name, district) are SHA-256 hashed before they leave the
+Worker, and a shared `event_id` lets Meta de-duplicate the browser and server
+events. Tell your customers this in your privacy policy and get consent where
+your local law requires it. If you are unsure, leave the Pixel ID blank.
+
 ## Configuration
 
 Edit `site.config.ts` for the shop name, theme, delivery zones, payment numbers,

@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'preact/hooks';
+import { useEffect, useRef, useState } from 'preact/hooks';
 import {
   cartSignature,
   type CartLineInput,
@@ -21,6 +21,7 @@ import type { GeoDivision } from '../../lib/geo';
 import { t, type Locale } from '../../lib/i18n';
 import { formatBdt } from '../../lib/money';
 import { isValidPhone, normalizePhone } from '../../lib/phone';
+import { trackPixel } from '../../lib/pixel-client';
 import type { PricedCart } from '../../lib/pricing';
 import CheckoutFallback, { type FallbackLinks } from './CheckoutFallback';
 import CheckoutFields, { type CheckoutFormValues } from './CheckoutFields';
@@ -32,6 +33,7 @@ interface Props {
   locale: Locale;
   symbol: string;
   bnDigits: boolean;
+  currency: string;
   geo: GeoDivision[];
   turnstileSiteKey: string;
   payments: SiteConfig['payments'];
@@ -70,6 +72,7 @@ export default function CheckoutForm({
   locale,
   symbol,
   bnDigits,
+  currency,
   geo,
   turnstileSiteKey,
   payments,
@@ -197,6 +200,25 @@ export default function CheckoutForm({
     (district) => district.name === districtName,
   );
   const hasUnavailable = Boolean(priced && !priced.all_available);
+
+  const initiateFired = useRef(false);
+  useEffect(() => {
+    if (initiateFired.current || !formVisible || !priced || lines.length === 0) return;
+    const available = priced.lines.filter((line) => line.available && line.slug);
+    initiateFired.current = true;
+    trackPixel('InitiateCheckout', {
+      content_ids: available.map((line) => line.slug as string),
+      content_type: 'product',
+      contents: available.map((line) => ({
+        id: line.slug as string,
+        quantity: line.qty,
+        item_price: line.unit_price,
+      })),
+      currency,
+      num_items: available.reduce((total, line) => total + line.qty, 0),
+      value: priced.subtotal,
+    });
+  }, [formVisible, priced, lines.length, currency]);
 
   const money = (amount: number) => formatBdt(amount, { locale, symbol, bnDigits });
   const totalAmount = priced

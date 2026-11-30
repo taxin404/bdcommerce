@@ -217,7 +217,12 @@ const socialSchema = z.object({
 });
 
 const trackingSchema = z.object({
-  fbPixelId: z.string(),
+  fbPixelId: z
+    .string()
+    .max(32)
+    .refine((value) => value === '' || /^\d{5,20}$/.test(value), {
+      message: 'Expected a numeric Meta Pixel ID',
+    }),
   capi: z.boolean(),
 });
 

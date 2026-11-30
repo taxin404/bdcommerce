@@ -26,6 +26,8 @@ const editableConfigSchema = siteConfigSchema.pick({
   social: true,
   fraud: true,
   contact: true,
+  pages: true,
+  tracking: true,
 });
 
 function requireWalletNumbers(
@@ -101,6 +103,8 @@ const CONFIG_KEYS = new Set([
   'social',
   'fraud',
   'contact',
+  'pages',
+  'tracking',
 ]);
 
 export function isSetupComplete(rows: { key: string; value: string }[]): boolean {

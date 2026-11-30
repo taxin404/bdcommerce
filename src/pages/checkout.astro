@@ -50,6 +50,7 @@ const shopName = config.name[locale] || config.name.en;
     locale={locale}
     symbol={config.currency.symbol}
     bnDigits={config.currency.bnDigits}
+    currency={config.currency.code}
     geo={BD_GEO.divisions}
     turnstileSiteKey={turnstile.enabled ? turnstile.siteKey : ''}
     payments={config.payments}

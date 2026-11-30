@@ -1,9 +1,11 @@
 ---
 import '../styles/global.css';
 import CartWidget from '../components/cart/CartWidget';
+import SocialFab from '../components/SocialFab.astro';
 import type { SiteConfig } from '../lib/config';
 import type { Locale } from '../lib/i18n';
 import { t } from '../lib/i18n';
+import { pixelIdFromConfig } from '../lib/pixel';
 import { absoluteUrl, buildAlternates, truncateMeta } from '../lib/seo';
 import { themeStyle } from '../lib/theme';
 
@@ -42,6 +44,7 @@ const canonicalUrl = canonical ?? new URL(Astro.url.pathname, Astro.url.origin).
 const robotsContent = noindex ? 'noindex, follow' : 'index, follow';
 const alternates = buildAlternates(canonicalUrl, config.locale.available);
 const ogImageUrl = absoluteUrl(ogImage ?? (config.logo || '/logo.svg'), Astro.url.origin);
+const pixelId = pixelIdFromConfig(config);
 const searchQuery = Astro.url.pathname === '/shop' ? (Astro.url.searchParams.get('q') ?? '') : '';
 const hasContact = Boolean(config.contact.phone || config.contact.email);
 const socials = [
@@ -90,6 +93,46 @@ const socials = [
     <meta name="twitter:description" content={descriptionText} />
     <meta name="twitter:image" content={ogImageUrl} />
     <title>{title}</title>
+    {
+      pixelId && (
+        <>
+          <script is:inline define:vars={{ pixelId }}>
+            !(function (f, b, e, v, n, t, s) {
+              if (f.fbq) return;
+              n = f.fbq = function () {
+                n.callMethod ? n.callMethod.apply(n, arguments) : n.queue.push(arguments);
+              };
+              if (!f['_fbq']) f['_fbq'] = n;
+              n.push = n;
+              n.loaded = !0;
+              n.version = '2.0';
+              n.queue = [];
+              t = b.createElement(e);
+              t.async = !0;
+              t.src = v;
+              s = b.getElementsByTagName(e)[0];
+              s.parentNode.insertBefore(t, s);
+            })(
+              window,
+              document,
+              'script',
+              'https://connect.facebook.net/en_US/fbevents.js',
+            );
+            fbq('init', pixelId);
+            fbq('track', 'PageView');
+          </script>
+          <noscript>
+            <img
+              height="1"
+              width="1"
+              style="display:none"
+              alt=""
+              src={`https://www.facebook.com/tr?id=${pixelId}&ev=PageView&noscript=1`}
+            />
+          </noscript>
+        </>
+      )
+    }
     <slot name="head" />
   </head>
   <body class="min-h-screen bg-[var(--color-bg)] text-[var(--color-text)] antialiased">
@@ -190,5 +233,7 @@ const socials = [
         )
       }
     </footer>
+
+    <SocialFab config={config} locale={locale} />
   </body>
 </html>

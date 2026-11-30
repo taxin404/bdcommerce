@@ -2,6 +2,7 @@ import { useState } from 'preact/hooks';
 import { MAX_LINE_QTY, MAX_CART_LINES } from '../../lib/cart';
 import { addCartLine, readCart } from '../../lib/cart-store';
 import { t, type Locale } from '../../lib/i18n';
+import { trackPixel } from '../../lib/pixel-client';
 
 interface VariantOption {
   id: number;
@@ -22,9 +23,16 @@ interface Props {
   };
   variants: VariantOption[];
   trackStock: boolean;
+  currency: string;
 }
 
-export default function AddToCart({ locale, product, variants, trackStock }: Props) {
+export default function AddToCart({
+  locale,
+  product,
+  variants,
+  trackStock,
+  currency,
+}: Props) {
   const [qty, setQty] = useState(1);
   const [message, setMessage] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -84,6 +92,15 @@ export default function AddToCart({ locale, product, variants, trackStock }: Pro
       return;
     }
     setMessage(t(locale, 'cart.added'));
+
+    const price = variant?.price ?? product.price;
+    trackPixel('AddToCart', {
+      content_ids: [product.slug],
+      content_type: 'product',
+      contents: [{ id: product.slug, quantity, item_price: price }],
+      currency,
+      value: price * quantity,
+    });
   };
 
   return (

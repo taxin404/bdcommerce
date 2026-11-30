@@ -46,5 +46,13 @@ export function buildSettingsLabels(locale: Locale): Record<string, string> {
     'fraud.orderLimitPerPhone24h': label('admin.settings.fraudPhoneLimit'),
     'fraud.orderLimitPerIp24h': label('admin.settings.fraudIpLimit'),
     'fraud.advancePaymentForFlaggedPhones': label('admin.settings.fraudAdvance'),
+    'tracking.fbPixelId': label('admin.settings.trackingPixelId'),
+    'tracking.capi': label('admin.settings.trackingCapi'),
+    'pages.about.en': label('admin.settings.pageAboutEn'),
+    'pages.about.bn': label('admin.settings.pageAboutBn'),
+    'pages.delivery.en': label('admin.settings.pageDeliveryEn'),
+    'pages.delivery.bn': label('admin.settings.pageDeliveryBn'),
+    'pages.returns.en': label('admin.settings.pageReturnsEn'),
+    'pages.returns.bn': label('admin.settings.pageReturnsBn'),
   };
 }

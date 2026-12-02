@@ -1,0 +1,22 @@
+{
+  "$schema": "https://opencode.ai/config.json",
+  "permissions": [
+    { "action": "shell", "resource": "wrangler whoami*", "effect": "allow" },
+    { "action": "shell", "resource": "wrangler tail*", "effect": "allow" },
+    { "action": "shell", "resource": "wrangler versions*", "effect": "allow" },
+    { "action": "shell", "resource": "wrangler d1 execute*", "effect": "ask" },
+    { "action": "shell", "resource": "wrangler r2*", "effect": "ask" },
+    { "action": "shell", "resource": "git push*", "effect": "ask" },
+    { "action": "shell", "resource": "wrangler login*", "effect": "deny" },
+    { "action": "shell", "resource": "wrangler logout*", "effect": "deny" },
+    { "action": "shell", "resource": "wrangler deploy*", "effect": "deny" },
+    { "action": "shell", "resource": "wrangler deployments*", "effect": "allow" },
+    { "action": "shell", "resource": "wrangler delete*", "effect": "deny" },
+    { "action": "shell", "resource": "wrangler secret*", "effect": "deny" },
+    { "action": "shell", "resource": "wrangler kv*", "effect": "deny" },
+    { "action": "shell", "resource": "wrangler d1 create*", "effect": "deny" },
+    { "action": "shell", "resource": "wrangler d1 delete*", "effect": "deny" },
+    { "action": "shell", "resource": "wrangler d1 migrations apply*", "effect": "deny" },
+    { "action": "shell", "resource": "wrangler r2 bucket*", "effect": "deny" }
+  ]
+}

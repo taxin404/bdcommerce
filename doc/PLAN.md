@@ -91,6 +91,8 @@ When the shop outgrows free, the fix is one switch: Workers Paid (about $5/month
 
 ## 3c. One-click Cloudflare deploy
 
+> **Superseded.** The primary install path is now fork-and-connect: fork the repo, then import the fork in Cloudflare with Workers Builds. See `README.md` and `AGENTS.md`; the Deploy to Cloudflare button is now an alternative that creates a separate copy (no Sync fork). This section is kept for history.
+
 **Button:** `https://deploy.workers.cloudflare.com/?url=https://github.com/taxin-404/bdcommerce` (repo must stay public; Workers apps only, not Pages).
 
 **What the button does for us:** forks the repo into the owner's GitHub, auto-provisions the D1 database and R2 bucket from the

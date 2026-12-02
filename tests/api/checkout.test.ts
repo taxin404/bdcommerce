@@ -353,10 +353,25 @@ describe('POST /api/checkout', () => {
   it('enforces Turnstile only when both keys are configured', async () => {
     environment = createTestDb();
     insertProduct(environment.sqlite, { id: 1, title: 'Simple', price: 100, variants: [] });
-    const body = checkoutBody([{ product_id: 1, variant_id: null, qty: 1 }]);
+    const body = () => checkoutBody([{ product_id: 1, variant_id: null, qty: 1 }]);
 
-    const disabled = await postCheckout(body);
+    const disabled = await postCheckout(body());
     expect(disabled.response.status).toBe(201);
+
+    const empty = await postCheckout(body(), { TURNSTILE_SITE_KEY: '', TURNSTILE_SECRET_KEY: '' });
+    expect(empty.response.status).toBe(201);
+
+    const onlySite = await postCheckout(body(), {
+      TURNSTILE_SITE_KEY: 'site-key',
+      TURNSTILE_SECRET_KEY: '',
+    });
+    expect(onlySite.response.status).toBe(201);
+
+    const onlySecret = await postCheckout(body(), {
+      TURNSTILE_SITE_KEY: '',
+      TURNSTILE_SECRET_KEY: 'secret-key',
+    });
+    expect(onlySecret.response.status).toBe(201);
 
     environment.close();
     environment = createTestDb();

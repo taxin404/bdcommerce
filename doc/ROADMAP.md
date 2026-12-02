@@ -1,11 +1,21 @@
 # Roadmap
 
-Current order of work after Phase 7. Where this file and doc/PLAN.md disagree about the order or scope of Phases 8-10, this file wins.
+Current order of work after Phase 8B. Where this file and doc/PLAN.md disagree about the order or scope of the remaining Phases 8P-10, this file wins.
 Read it together with doc/BACKLOG.md and doc/DECISIONS.md at the start of every session. Do one item per session.
 
 ## Done
-Phases 0-7 are merged: scaffold, schema/seed/config, admin auth + products + R2 uploads, storefront catalog, cart/checkout/COD orders,
-admin orders + dashboard + printing, manual bKash/Nagad + coupons + settings + setup wizard + presets, courier (Steadfast) + fraud controls.
+Phases 0-8B and fork-and-connect are merged:
+- Phase 0 — scaffold: Astro SSR on Workers with Tailwind, Preact, Drizzle, Hono, Vitest, wrangler config, and `/api/health`.
+- Phase 1 — D1 schema + migrations, config/settings merge, Bangladesh geo data, and the demo seed.
+- Phase 2 — admin passphrase auth, categories, product/variant CRUD, and R2 image uploads.
+- Phase 3 — storefront catalog: home/shop/product pages, FTS search, filters, and keyset pagination.
+- Phase 4 — cart, server-priced checkout, COD orders, idempotency, and order tracking.
+- Phase 5 — admin orders, status transitions, invoices/packing slips, and the dashboard.
+- Phase 6 — manual bKash/Nagad verification, coupons, editable settings, setup wizard, and business presets.
+- Phase 7 — Steadfast courier adapter and fraud controls (blocklist, rate limits, TrxID checks).
+- Phase 8A — launch-critical wallet UX, editable delivery zones, paid-only revenue, payment re-verify, coupon editing, and Turnstile fallback.
+- Phase 8B — SEO/OG/sitemap, Meta Pixel + Conversions API, static pages, signed order confirmation, My orders, and accessibility.
+- Fork and connect — fork → import in Workers Builds, ID-less bindings, idempotent deploy script, and the schema setup guard.
 
 ## Owner decisions (do not change without asking)
 - Manual bKash/Nagad stays the default, zero-fee payment flow. Cash on delivery stays.
@@ -17,9 +27,6 @@ admin orders + dashboard + printing, manual bKash/Nagad + coupons + settings + s
 - Images: default is the Worker `/img/*` route. r2.dev is for testing only (rate-limited, no caching); production uses a custom domain.
 
 ## Order of work
-
-### 0. Env cleanup (check `git log` first; skip if already merged)
-Only ADMIN_PASSPHRASE uncommented in .dev.vars.example. Turnstile and Steadfast keys commented out. README "Optional settings" table.
 
 ### 8A. Launch-critical — DONE (branch `phase-8a`)
 - Manual bKash/Nagad checkout UX: "Copy number" and "Copy amount" buttons, mobile dial link (verify USSD codes against current provider docs),
@@ -72,6 +79,7 @@ k6 load tests against a staging deployment only, README, owner guide (Bangla and
 - [ ] Turnstile decision made (enabled or deliberately off) and fraud limits reviewed.
 - [ ] Strong ADMIN_PASSPHRASE set (16+ random characters).
 - [ ] GUI test passed on the deployed shop: setup wizard, image upload, COD and bKash checkout, order lifecycle.
+- [ ] Share previews checked with Facebook's Sharing Debugger on a product link (and in WhatsApp and Messenger).
 - [ ] Fork-and-connect test on a fresh account (fork, import repository, first deploy provisions D1/R2, runtime `ADMIN_PASSPHRASE`, setup wizard).
 - [ ] Image serving decided: Worker route (default) or custom-domain R2 URL.
 - [ ] Custom domain connected (needed for caching in Phase 9).

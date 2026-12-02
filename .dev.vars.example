@@ -5,22 +5,23 @@
 # separate SESSION_SECRET.
 ADMIN_PASSPHRASE=
 
-# Optional. Turnstile is enforced only when both keys are set. Leave both blank
-# to disable it (the default). To try Turnstile locally, copy these official
-# always-pass Cloudflare test keys into your git-ignored .dev.vars — never use
-# them in production:
+# Optional. Turnstile is enforced only when both keys are set. Leave both
+# commented out or blank to disable it (the default). To try Turnstile locally,
+# copy these official always-pass Cloudflare test keys into your git-ignored
+# .dev.vars — never use them in production:
 #   TURNSTILE_SITE_KEY=1x00000000000000000000AA
 #   TURNSTILE_SECRET_KEY=1x0000000000000000000000000000000AA
 # Docs: https://developers.cloudflare.com/turnstile/troubleshooting/testing/
-TURNSTILE_SITE_KEY=
-TURNSTILE_SECRET_KEY=
+# TURNSTILE_SITE_KEY=
+# TURNSTILE_SECRET_KEY=
 
-# Optional. Steadfast courier integration. Leave both blank to hide every
-# courier button; checkout and the admin order page keep working normally.
+# Optional. Steadfast courier integration. Leave both commented out or blank to
+# hide every courier button; checkout and the admin order page keep working
+# normally.
 # Get these from the Steadfast merchant portal (API section). They are sent
 # only from the server to https://portal.packzy.com/api/v1, never to the browser.
-STEADFAST_API_KEY=
-STEADFAST_SECRET_KEY=
+# STEADFAST_API_KEY=
+# STEADFAST_SECRET_KEY=
 
 # Optional. Meta Conversions API. Server-side Purchase events are sent from the
 # Worker only when this token is set AND a Pixel ID is configured in Admin >

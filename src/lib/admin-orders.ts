@@ -3,6 +3,59 @@ import { ORDER_STATUSES, type OrderStatus } from './order-status';
 import { normalizePhone } from './phone';
 
 export const ADMIN_ORDERS_PAGE_SIZE = 50;
+export const ADMIN_ORDER_PHONE_COOKIE = 'admin_order_phone';
+export const ADMIN_ORDER_PHONE_MAX_AGE = 10 * 60;
+
+/** The phone filter never enters a URL; it lives in a short, path-scoped cookie. */
+export function adminOrderPhoneCookieOptions(secure: boolean): {
+  httpOnly: true;
+  sameSite: 'strict';
+  secure: boolean;
+  path: '/admin';
+  maxAge: number;
+} {
+  return {
+    httpOnly: true,
+    sameSite: 'strict',
+    secure,
+    path: '/admin',
+    maxAge: ADMIN_ORDER_PHONE_MAX_AGE,
+  };
+}
+
+export interface ResolvedAdminOrderPhone {
+  phone: string | null;
+  remember: string | null;
+  clear: boolean;
+  invalid: boolean;
+}
+
+/**
+ * `posted` is null for a normal GET (use the cookie), and a string for the
+ * filter form POST (blank clears the saved filter).
+ */
+export function resolveAdminOrderPhone(input: {
+  posted?: string | null;
+  cookie?: string | null;
+  clear?: boolean;
+}): ResolvedAdminOrderPhone {
+  if (input.clear) {
+    return { phone: null, remember: null, clear: true, invalid: false };
+  }
+
+  if (input.posted !== null && input.posted !== undefined) {
+    const raw = input.posted.trim();
+    if (!raw) return { phone: null, remember: null, clear: true, invalid: false };
+
+    const normalized = normalizePhone(raw);
+    return normalized
+      ? { phone: normalized, remember: normalized, clear: false, invalid: false }
+      : { phone: null, remember: null, clear: true, invalid: true };
+  }
+
+  const cookie = normalizePhone(input.cookie ?? '');
+  return { phone: cookie, remember: null, clear: false, invalid: false };
+}
 
 export interface AdminOrderListRow {
   id: number;

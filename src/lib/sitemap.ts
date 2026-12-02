@@ -54,10 +54,39 @@ export async function loadActiveProductsForSitemap(
   return products;
 }
 
-/** Active categories only. The table is small, so this read is bounded. */
+/**
+ * Active categories that actually have an active product, either directly or
+ * through an active child (the shop page includes child categories). Empty
+ * category pages are not advertised to search engines. Bounded so a huge
+ * category table cannot make the sitemap unbounded.
+ */
 export async function loadActiveCategorySlugs(db: D1Database): Promise<string[]> {
   const { results } = await db
-    .prepare('SELECT slug FROM categories WHERE active = 1 ORDER BY id LIMIT ?')
+    .prepare(
+      `SELECT c.slug
+         FROM categories c
+        WHERE c.active = 1
+          AND (
+            c.parent_id IS NULL
+            OR EXISTS (
+              SELECT 1 FROM categories parent
+               WHERE parent.id = c.parent_id AND parent.active = 1
+            )
+          )
+          AND (
+            EXISTS (
+              SELECT 1 FROM products p
+               WHERE p.status = 'active' AND p.category_id = c.id
+            )
+            OR EXISTS (
+              SELECT 1 FROM products p
+                JOIN categories child ON child.id = p.category_id
+               WHERE p.status = 'active' AND child.parent_id = c.id
+            )
+          )
+        ORDER BY c.id
+        LIMIT ?`,
+    )
     .bind(SITEMAP_MAX_CATEGORIES)
     .all<{ slug: string }>();
 

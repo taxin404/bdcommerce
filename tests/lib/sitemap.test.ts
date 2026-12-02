@@ -14,16 +14,53 @@ async function buildFixture() {
   const environment = createTestDb();
   const { sqlite, db } = environment;
 
-  insertProduct(sqlite, { id: 1, slug: 'cotton-panjabi', price: 1250, status: 'active' });
-  insertProduct(sqlite, { id: 2, slug: 'draft-panjabi', price: 900, status: 'draft' });
-  insertProduct(sqlite, { id: 3, slug: 'old-panjabi', price: 800, status: 'archived' });
-
   const category = sqlite.prepare(
     `INSERT INTO categories (id, slug, name, name_bn, parent_id, sort, active)
-     VALUES (?, ?, ?, ?, NULL, 0, ?)`,
+     VALUES (?, ?, ?, ?, ?, 0, ?)`,
   );
-  category.run(1, 'saree', 'Saree', 'শাড়ি', 1);
-  category.run(2, 'hidden', 'Hidden', null, 0);
+  category.run(1, 'saree', 'Saree', 'শাড়ি', null, 1);
+  category.run(2, 'hidden', 'Hidden', null, null, 0);
+  category.run(3, 'child', 'Child', null, 1, 1);
+  category.run(4, 'draft-only', 'Draft only', null, null, 1);
+  category.run(5, 'inactive-category', 'Inactive', null, null, 0);
+  category.run(6, 'orphan-child', 'Orphan child', null, 2, 1);
+
+  insertProduct(sqlite, {
+    id: 1,
+    slug: 'cotton-panjabi',
+    price: 1250,
+    status: 'active',
+    categoryId: 1,
+  });
+  insertProduct(sqlite, {
+    id: 2,
+    slug: 'draft-panjabi',
+    price: 900,
+    status: 'draft',
+    categoryId: 4,
+  });
+  insertProduct(sqlite, { id: 3, slug: 'old-panjabi', price: 800, status: 'archived' });
+  insertProduct(sqlite, {
+    id: 4,
+    slug: 'child-panjabi',
+    price: 1100,
+    status: 'active',
+    categoryId: 3,
+  });
+  insertProduct(sqlite, {
+    id: 5,
+    slug: 'inactive-category-product',
+    price: 700,
+    status: 'active',
+    categoryId: 5,
+  });
+  insertProduct(sqlite, {
+    id: 6,
+    slug: 'orphan-child-product',
+    price: 650,
+    status: 'active',
+    categoryId: 6,
+  });
 
   insertSetting(sqlite, 'pages', {
     about: { en: 'About us', bn: 'আমাদের সম্পর্কে' },
@@ -45,12 +82,17 @@ describe('sitemap.xml', () => {
       expect(locs).toContain(`${ORIGIN}/`);
       expect(locs).toContain(`${ORIGIN}/shop`);
       expect(locs).toContain(`${ORIGIN}/p/cotton-panjabi`);
+      expect(locs).toContain(`${ORIGIN}/p/child-panjabi`);
       expect(locs).toContain(`${ORIGIN}/shop?category=saree`);
+      expect(locs).toContain(`${ORIGIN}/shop?category=child`);
       expect(locs).toContain(`${ORIGIN}/page/about`);
 
       expect(locs).not.toContain(`${ORIGIN}/p/draft-panjabi`);
       expect(locs).not.toContain(`${ORIGIN}/p/old-panjabi`);
       expect(locs).not.toContain(`${ORIGIN}/shop?category=hidden`);
+      expect(locs).not.toContain(`${ORIGIN}/shop?category=draft-only`);
+      expect(locs).not.toContain(`${ORIGIN}/shop?category=inactive-category`);
+      expect(locs).not.toContain(`${ORIGIN}/shop?category=orphan-child`);
       expect(locs).not.toContain(`${ORIGIN}/page/delivery`);
       expect(locs).not.toContain(`${ORIGIN}/page/returns`);
     } finally {

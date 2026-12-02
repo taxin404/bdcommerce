@@ -1,4 +1,5 @@
-import { readFileSync } from 'node:fs';
+import { readFileSync, readdirSync } from 'node:fs';
+import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 
 /**
@@ -63,6 +64,33 @@ describe('no D1 writes on GET pages and public GET routes', () => {
 
     for (const pattern of writePatterns) {
       expect(source, `${file} matched ${pattern}`).not.toMatch(pattern);
+    }
+  });
+
+  it('keeps every registered GET handler read-only', () => {
+    const directory = 'src/api/routes';
+    const files = readdirSync(directory)
+      .filter((file) => file.endsWith('.ts'))
+      .sort();
+
+    for (const file of files) {
+      const source = readFileSync(join(directory, file), 'utf8');
+      const starts = [...source.matchAll(/\n\s*\w+Routes\.get\(/g)].map(
+        (match) => match.index ?? 0,
+      );
+
+      starts.forEach((start, index) => {
+        const end = starts[index + 1] ?? source.length;
+        const segment = source.slice(start, end);
+        const mutation = segment.search(
+          /\n\s*\w+Routes\.(?:post|patch|put|delete)\(/,
+        );
+        const handler = mutation === -1 ? segment : segment.slice(0, mutation);
+
+        for (const pattern of writePatterns) {
+          expect(handler, `${file} GET handler matched ${pattern}`).not.toMatch(pattern);
+        }
+      });
     }
   });
 });

@@ -195,6 +195,7 @@
       "dateHint": "Filters use whole days in Asia/Dhaka.",
       "filter": "Filter",
       "clear": "Clear",
+      "clearPhone": "Clear phone filter",
       "newest": "Newest first",
       "next": "Older orders",
       "empty": "No orders match these filters.",

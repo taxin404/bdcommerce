@@ -4,9 +4,12 @@ import AdminLayout from '../../../layouts/AdminLayout.astro';
 import { resolveAdminLocale } from '../../../lib/admin-locale';
 import {
   ADMIN_ORDERS_PAGE_SIZE,
+  ADMIN_ORDER_PHONE_COOKIE,
+  adminOrderPhoneCookieOptions,
   decodeOrderCursor,
   listAdminOrders,
   parseOrderListFilters,
+  resolveAdminOrderPhone,
 } from '../../../lib/admin-orders';
 import { loadConfig } from '../../../lib/config';
 import { formatDhakaDateTime } from '../../../lib/datetime';
@@ -26,12 +29,55 @@ if (requested === 'bn' || requested === 'en') {
 }
 const locale = resolveAdminLocale(requested, Astro.cookies.get('admin_locale')?.value);
 
-const filters = parseOrderListFilters({
-  status: Astro.url.searchParams.get('status'),
-  phone: Astro.url.searchParams.get('phone'),
-  from: Astro.url.searchParams.get('from'),
-  to: Astro.url.searchParams.get('to'),
+// The phone filter is submitted with POST and kept in an HttpOnly cookie, so
+// it never appears in a URL, browser history, referrer, or server access log.
+const isPost = Astro.request.method === 'POST';
+const form = isPost ? await Astro.request.formData() : null;
+const formValue = (name: string): string | null => {
+  const value = form?.get(name);
+  return typeof value === 'string' ? value : null;
+};
+const clearPhone = isPost
+  ? formValue('clear') === '1'
+  : Astro.url.searchParams.get('clear_phone') === '1';
+const resolvedPhone = resolveAdminOrderPhone({
+  posted: isPost ? (formValue('phone') ?? '') : null,
+  cookie: Astro.cookies.get(ADMIN_ORDER_PHONE_COOKIE)?.value ?? null,
+  clear: clearPhone,
 });
+const filters = parseOrderListFilters({
+  status: isPost ? formValue('status') : Astro.url.searchParams.get('status'),
+  phone: resolvedPhone.phone,
+  from: isPost ? formValue('from') : Astro.url.searchParams.get('from'),
+  to: isPost ? formValue('to') : Astro.url.searchParams.get('to'),
+});
+if (resolvedPhone.invalid) filters.errors.push('invalid_phone');
+
+if (resolvedPhone.remember) {
+  Astro.cookies.set(
+    ADMIN_ORDER_PHONE_COOKIE,
+    resolvedPhone.remember,
+    adminOrderPhoneCookieOptions(Astro.url.protocol === 'https:'),
+  );
+} else if (resolvedPhone.clear) {
+  Astro.cookies.delete(ADMIN_ORDER_PHONE_COOKIE, { path: '/admin' });
+}
+
+const postedFilterParams = new URLSearchParams();
+if (filters.status) postedFilterParams.set('status', filters.status);
+if (filters.fromDate) postedFilterParams.set('from', filters.fromDate);
+if (filters.toDate) postedFilterParams.set('to', filters.toDate);
+const postedFilterSearch = postedFilterParams.toString();
+
+// POST then redirect to a GET, and clear the cookie through a redirect too,
+// so the phone never stays in the visible URL.
+if (isPost || clearPhone) {
+  return Astro.redirect(
+    `/admin/orders${postedFilterSearch ? `?${postedFilterSearch}` : ''}`,
+    303,
+  );
+}
+
 const cursor = decodeOrderCursor(Astro.url.searchParams.get('cursor'));
 
 const { value: db, count } = countRoundTrips(env.DB);
@@ -43,9 +89,12 @@ logQueryCount('admin/orders', count());
 
 const baseParams = new URLSearchParams();
 if (filters.status) baseParams.set('status', filters.status);
-if (filters.phone) baseParams.set('phone', filters.phone);
 if (filters.fromDate) baseParams.set('from', filters.fromDate);
 if (filters.toDate) baseParams.set('to', filters.toDate);
+
+const clearPhoneParams = new URLSearchParams(baseParams);
+clearPhoneParams.set('clear_phone', '1');
+const clearPhoneHref = `/admin/orders?${clearPhoneParams.toString()}`;
 
 function pageHref(target: string | null): string {
   const params = new URLSearchParams(baseParams);
@@ -77,7 +126,7 @@ const statusClass: Record<string, string> = {
     )}
   </div>
 
-  <form method="get" class="mb-4 rounded-xl bg-white p-4 shadow-sm">
+  <form method="post" action="/admin/orders" class="mb-4 rounded-xl bg-white p-4 shadow-sm">
     <div class="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
       <label class="block text-sm">
         <span class="mb-1 block text-slate-600">{t(locale, 'admin.order.status')}</span>
@@ -145,6 +194,14 @@ const statusClass: Record<string, string> = {
       >
         {t(locale, 'admin.order.clear')}
       </a>
+      {filters.phone && (
+        <a
+          href={clearPhoneHref}
+          class="rounded border border-slate-300 bg-white px-4 py-2 text-sm hover:bg-slate-50"
+        >
+          {t(locale, 'admin.order.clearPhone')}
+        </a>
+      )}
     </div>
   </form>
 

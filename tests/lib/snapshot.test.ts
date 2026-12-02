@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   buildSnapshot,
   invalidateSnapshotMemory,
@@ -128,6 +128,7 @@ describe('public snapshot', () => {
 
 describe('snapshot storage', () => {
   beforeEach(() => invalidateSnapshotMemory());
+  afterEach(() => vi.useRealTimers());
 
   it('uses a random per-install key and discovers it without settings', async () => {
     const { db, adapter, sqlite } = createTestDb();
@@ -170,6 +171,23 @@ describe('snapshot storage', () => {
     const bucket = new FakeSnapshotBucket();
     await bucket.put('snapshot/catalog-bad.json', '{"version":1}');
     expect(await readSnapshot(bucket)).toBeNull();
+  });
+
+  it('returns null instead of hanging when R2 is slow', async () => {
+    vi.useFakeTimers();
+    const bucket = {
+      get: () => new Promise<never>(() => undefined),
+      put: async () => undefined,
+      delete: async () => true,
+      list: async () => ({
+        objects: [{ key: 'snapshot/catalog-slow.json', uploaded: new Date() }],
+      }),
+    };
+
+    const pending = readSnapshot(bucket);
+    await vi.advanceTimersByTimeAsync(5_001);
+
+    await expect(pending).resolves.toBeNull();
   });
 
   it('rebuilds only for successful admin mutations', () => {

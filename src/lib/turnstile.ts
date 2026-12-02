@@ -1,5 +1,5 @@
 const SITEVERIFY_URL = 'https://challenges.cloudflare.com/turnstile/v0/siteverify';
-const VERIFY_TIMEOUT_MS = 5000;
+const VERIFY_TIMEOUT_MS = 3000;
 
 export interface TurnstileKeys {
   siteKey: string;
@@ -38,6 +38,8 @@ export async function verifyTurnstile(input: {
   token: string | null | undefined;
   remoteIp?: string | null;
   fetcher?: typeof fetch;
+  /** Test hook; production always uses the 3-second cap. */
+  timeoutMs?: number;
 }): Promise<TurnstileVerification> {
   const token = (input.token ?? '').trim();
   if (!token) return { ok: false, codes: ['missing-input-response'] };
@@ -53,7 +55,7 @@ export async function verifyTurnstile(input: {
     const response = await fetcher(SITEVERIFY_URL, {
       method: 'POST',
       body,
-      signal: AbortSignal.timeout(VERIFY_TIMEOUT_MS),
+      signal: AbortSignal.timeout(input.timeoutMs ?? VERIFY_TIMEOUT_MS),
     });
 
     if (!response.ok) {

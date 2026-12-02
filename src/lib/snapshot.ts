@@ -1,6 +1,7 @@
 import type { SiteConfig } from './config';
 import { loadConfigFromRows, type SettingsRow } from './config';
 import { parseHomeSections, type HomeSection } from './sections';
+import { withR2Timeout } from './timeout';
 
 /**
  * A read-only copy of the public storefront, stored in R2 so browsing keeps
@@ -274,7 +275,10 @@ export function snapshotKey(id: string): string {
 
 /** Newest object wins; used only when the settings table cannot be read. */
 async function discoverSnapshotKey(bucket: SnapshotBucket): Promise<string | null> {
-  const listed = await bucket.list({ prefix: SNAPSHOT_PREFIX, limit: 20 });
+  const listed = await withR2Timeout(
+    bucket.list({ prefix: SNAPSHOT_PREFIX, limit: 20 }),
+    'R2 snapshot list',
+  );
   const objects = [...listed.objects].sort((first, second) => {
     const uploaded =
       (second.uploaded?.getTime() ?? 0) - (first.uploaded?.getTime() ?? 0);
@@ -287,10 +291,10 @@ async function loadObject(
   bucket: SnapshotBucket,
   key: string,
 ): Promise<StorefrontSnapshot | null> {
-  const object = await bucket.get(key);
+  const object = await withR2Timeout(bucket.get(key), 'R2 snapshot read');
   if (!object) return null;
 
-  const text = await object.text();
+  const text = await withR2Timeout(object.text(), 'R2 snapshot body');
   if (bytes(text) > SNAPSHOT_MAX_BYTES) return null;
   return parseSnapshot(text);
 }
@@ -308,26 +312,31 @@ export async function readSnapshot(
   const cached = readMemory(bucket, now);
   if (cached) return cached;
 
-  let key: string | null = null;
-  if (options.db) {
-    const id = await readSnapshotId(options.db).catch(() => null);
-    if (id) key = snapshotKey(id);
-  }
-
-  if (key) {
-    const snapshot = await loadObject(bucket, key);
-    if (snapshot) {
-      writeMemory(bucket, snapshot, now);
-      return snapshot;
+  try {
+    let key: string | null = null;
+    if (options.db) {
+      const id = await readSnapshotId(options.db).catch(() => null);
+      if (id) key = snapshotKey(id);
     }
+
+    if (key) {
+      const snapshot = await loadObject(bucket, key);
+      if (snapshot) {
+        writeMemory(bucket, snapshot, now);
+        return snapshot;
+      }
+    }
+
+    key = await discoverSnapshotKey(bucket);
+    if (!key) return null;
+
+    const snapshot = await loadObject(bucket, key);
+    if (snapshot) writeMemory(bucket, snapshot, now);
+    return snapshot;
+  } catch {
+    // A slow or unavailable bucket degrades exactly like a missing snapshot.
+    return null;
   }
-
-  key = await discoverSnapshotKey(bucket);
-  if (!key) return null;
-
-  const snapshot = await loadObject(bucket, key);
-  if (snapshot) writeMemory(bucket, snapshot, now);
-  return snapshot;
 }
 
 async function readSettingsRows(db: D1Database): Promise<SettingsRow[]> {
@@ -550,11 +559,18 @@ async function deleteOldSnapshots(
   bucket: SnapshotBucket,
   keepKey: string,
 ): Promise<void> {
-  const listed = await bucket.list({ prefix: SNAPSHOT_PREFIX, limit: 20 });
+  const listed = await withR2Timeout(
+    bucket.list({ prefix: SNAPSHOT_PREFIX, limit: 20 }),
+    'R2 snapshot list',
+  );
   const stale = listed.objects
     .filter((object) => object.key !== keepKey)
     .slice(0, 5);
-  await Promise.allSettled(stale.map((object) => bucket.delete(object.key)));
+  await Promise.allSettled(
+    stale.map((object) =>
+      withR2Timeout(bucket.delete(object.key), 'R2 snapshot delete'),
+    ),
+  );
 }
 
 /** Build and store a fresh snapshot, then remove older objects (best effort). */
@@ -567,12 +583,15 @@ export async function writeSnapshot(
   const id = await ensureSnapshotId(db);
   const key = snapshotKey(id);
 
-  await bucket.put(key, body, {
-    httpMetadata: {
-      contentType: 'application/json',
-      cacheControl: 'no-store',
-    },
-  });
+  await withR2Timeout(
+    bucket.put(key, body, {
+      httpMetadata: {
+        contentType: 'application/json',
+        cacheControl: 'no-store',
+      },
+    }),
+    'R2 snapshot write',
+  );
 
   invalidateSnapshotMemory(bucket);
   await deleteOldSnapshots(bucket, key).catch(() => undefined);

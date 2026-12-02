@@ -18,6 +18,7 @@ import {
   readImageAddress,
   resolveImageBase,
 } from '../../lib/image';
+import { withR2Timeout } from '../../lib/timeout';
 import type { AdminEnv } from '../middleware/admin';
 import { badRequest, validationErrorResponse } from '../validation';
 
@@ -86,12 +87,15 @@ adminSettingsRoutes.post('/logo', async (c) => {
     typeof previous === 'string' ? brandKeyFromLogoUrl(previous) : null;
 
   const key = brandLogoKey(crypto.randomUUID());
-  await c.env.IMAGES.put(key, bytes, {
-    httpMetadata: {
-      contentType: 'image/webp',
-      cacheControl: 'public, max-age=31536000, immutable',
-    },
-  });
+  await withR2Timeout(
+    c.env.IMAGES.put(key, bytes, {
+      httpMetadata: {
+        contentType: 'image/webp',
+        cacheControl: 'public, max-age=31536000, immutable',
+      },
+    }),
+    'R2 logo upload',
+  );
 
   const address = await readImageAddress(c.env.DB);
   const url = brandLogoUrl(key, resolveImageBase(address, c.env.R2_PUBLIC_URL));
@@ -103,7 +107,7 @@ adminSettingsRoutes.post('/logo', async (c) => {
       .run();
   } catch (error) {
     try {
-      await c.env.IMAGES.delete(key);
+      await withR2Timeout(c.env.IMAGES.delete(key), 'R2 logo cleanup');
     } catch {
       // Best effort; the original DB error is the useful one.
     }
@@ -112,7 +116,7 @@ adminSettingsRoutes.post('/logo', async (c) => {
 
   if (previousKey && previousKey !== key) {
     try {
-      await c.env.IMAGES.delete(previousKey);
+      await withR2Timeout(c.env.IMAGES.delete(previousKey), 'R2 logo delete');
     } catch {
       // The new logo is already live; an orphaned old object is harmless.
     }
@@ -152,12 +156,15 @@ adminSettingsRoutes.post('/qr', async (c) => {
   }
 
   const key = paymentQrKey(wallet, type);
-  await c.env.IMAGES.put(key, bytes, {
-    httpMetadata: {
-      contentType: type === 'jpg' ? 'image/jpeg' : `image/${type}`,
-      cacheControl: 'public, max-age=31536000, immutable',
-    },
-  });
+  await withR2Timeout(
+    c.env.IMAGES.put(key, bytes, {
+      httpMetadata: {
+        contentType: type === 'jpg' ? 'image/jpeg' : `image/${type}`,
+        cacheControl: 'public, max-age=31536000, immutable',
+      },
+    }),
+    'R2 payment QR upload',
+  );
 
   const address = await readImageAddress(c.env.DB);
   const url = paymentQrUrl(key, resolveImageBase(address, c.env.R2_PUBLIC_URL));

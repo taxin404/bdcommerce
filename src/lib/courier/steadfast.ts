@@ -76,9 +76,10 @@ export function createSteadfastCourier(
     const controller = new AbortController();
     const timer = setTimeout(() => controller.abort(), timeoutMs);
 
-    let response: Response;
     try {
-      response = await fetcher(`${BASE_URL}${path}`, {
+      // Keep the timer alive through the body read: a courier that sends
+      // headers and then stalls must not hang the admin request.
+      const response = await fetcher(`${BASE_URL}${path}`, {
         ...init,
         headers: {
           'Api-Key': apiKey,
@@ -88,25 +89,28 @@ export function createSteadfastCourier(
         },
         signal: controller.signal,
       });
-    } catch {
+
+      if (!response.ok) {
+        const object = await readJson(response);
+        throw detect?.(response.status, object) ?? statusError(response.status);
+      }
+
+      const object = await readJson(response);
+      if (!object) throw new CourierError('invalid_response');
+
+      const status = typeof object.status === 'number' ? object.status : null;
+      if (status !== null && status !== 200) {
+        throw detect?.(status, object) ?? statusError(status);
+      }
+
+      return object;
+    } catch (error) {
+      if (error instanceof CourierError) throw error;
       if (controller.signal.aborted) throw new CourierError('timeout');
       throw new CourierError('unavailable');
     } finally {
       clearTimeout(timer);
     }
-
-    if (!response.ok) {
-      const object = await readJson(response);
-      throw detect?.(response.status, object) ?? statusError(response.status);
-    }
-
-    const object = await readJson(response);
-    if (!object) throw new CourierError('invalid_response');
-
-    const status = typeof object.status === 'number' ? object.status : null;
-    if (status !== null && status !== 200) throw detect?.(status, object) ?? statusError(status);
-
-    return object;
   }
 
   return {

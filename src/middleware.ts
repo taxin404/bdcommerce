@@ -3,6 +3,15 @@ import { env } from 'cloudflare:workers';
 import { validateAdminPassphrase } from './lib/admin-passphrase';
 import { ADMIN_COOKIE_NAME, verifySessionCookie } from './lib/auth';
 import {
+  getDefaultCache,
+  isCacheableRequest,
+  isCacheableResponse,
+  readCachedPage,
+  refreshCachedPage,
+  storeCachedPage,
+  withCacheState,
+} from './lib/cache';
+import {
   databaseNotReadyResponse,
   getSchemaStatus,
   shouldCheckCoreSchema,
@@ -29,7 +38,46 @@ export const onRequest = defineMiddleware(async (context, next) => {
   }
 
   if (!pathname.startsWith('/admin')) {
-    return next();
+    if (!isCacheableRequest(context.request, pathname)) {
+      return next();
+    }
+
+    const cache = getDefaultCache(context.url.hostname);
+    const cached = await readCachedPage({ request: context.request, cache }).catch(() => null);
+
+    if (cached) {
+      if (cached.state === 'stale') {
+        const refresh = refreshCachedPage({
+          request: context.request,
+          cache,
+          load: () => next(),
+        });
+        try {
+          context.locals.cfContext?.waitUntil(refresh);
+        } catch {
+          // Without an execution context the refresh still runs in the background.
+        }
+      }
+
+      return withCacheState(cached.response, cached.state === 'fresh' ? 'HIT' : 'STALE');
+    }
+
+    const response = await next();
+    if (isCacheableResponse(response)) {
+      const store = storeCachedPage({
+        request: context.request,
+        response: response.clone(),
+        cache,
+      }).catch(() => false);
+      try {
+        context.locals.cfContext?.waitUntil(store);
+      } catch {
+        // The response is already useful; a failed cache write must not fail it.
+      }
+      return withCacheState(response, 'MISS');
+    }
+
+    return response;
   }
 
   if (pathname === '/admin/login') {

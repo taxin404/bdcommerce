@@ -94,22 +94,32 @@ describe('admin courier API', () => {
     expect(row).toEqual({ consignment_id: 'CID9', courier_status: 'delivered' });
   });
 
-  it('hides and refuses courier actions when the secrets are absent', async () => {
+  it('hides and refuses courier actions when the secrets are absent or empty', async () => {
     environment = createTestDb();
     const orderId = insertOrder(environment.sqlite, { number: 'BDADMIN2', status: 'confirmed' });
+    const headers = await authHeaders();
+    const cases: Array<Record<string, string>> = [
+      {},
+      { STEADFAST_API_KEY: '', STEADFAST_SECRET_KEY: '' },
+      { STEADFAST_API_KEY: 'api-key', STEADFAST_SECRET_KEY: '' },
+      { STEADFAST_API_KEY: '', STEADFAST_SECRET_KEY: 'secret-key' },
+      { STEADFAST_API_KEY: '  ', STEADFAST_SECRET_KEY: 'secret-key' },
+    ];
 
-    const response = await app.request(
-      `/api/admin/orders/${orderId}/courier`,
-      {
-        method: 'POST',
-        headers: await authHeaders(),
-        body: JSON.stringify({ action: 'send' }),
-      },
-      env(),
-    );
-    expect(response.status).toBe(400);
-    const payload = (await response.json()) as { error: { code: string } };
-    expect(payload.error.code).toBe('courier_not_configured');
+    for (const extra of cases) {
+      const response = await app.request(
+        `/api/admin/orders/${orderId}/courier`,
+        {
+          method: 'POST',
+          headers,
+          body: JSON.stringify({ action: 'send' }),
+        },
+        env(extra),
+      );
+      expect(response.status).toBe(400);
+      const payload = (await response.json()) as { error: { code: string } };
+      expect(payload.error.code).toBe('courier_not_configured');
+    }
   });
 
   it('refuses to send an order that is not confirmed', async () => {

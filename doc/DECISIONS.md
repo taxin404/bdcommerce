@@ -109,6 +109,11 @@ At the end of every phase, the agent appends its rulings here under a new headin
 - No schema migration is needed for 8A: settings are JSON rows and all new dashboard/delete queries use existing indexes. EXPLAIN output is covered by `tests/lib/phase8a-indexes.test.ts` and the Phase 7 index test.
 - Page-body D1 round trips after 8A: dashboard 2 (storefront config + 6-statement KPI batch) + 1 auth + 1 banner check when `R2_PUBLIC_URL` is unset; settings 2 (settings row + test-image key) + 1 auth + the same conditional banner read; checkout/cart unchanged (1 settings read, then client re-price); order detail 2 + 1 auth. No GET handler writes D1.
 
+## Housekeeping — env cleanup
+- `.dev.vars.example` now leaves only `ADMIN_PASSPHRASE` uncommented. `TURNSTILE_SITE_KEY`, `TURNSTILE_SECRET_KEY`, `STEADFAST_API_KEY`, and `STEADFAST_SECRET_KEY` stay commented out with their comments; `FB_CAPI_ACCESS_TOKEN`, `FB_CAPI_TEST_EVENT_CODE`, and `R2_PUBLIC_URL` were already commented.
+- No runtime behaviour changed. Unset, empty, and whitespace-only values all mean "not configured": Turnstile needs both keys, and the admin courier panel plus the courier API need both Steadfast keys. Tests cover unset/empty/whitespace, the admin page gates `CourierPanel` on `isCourierConfigured(env)`, and the README tables/local-development text match the example file.
+- No new dependencies and no schema migration.
+
 ## Fix — settings save validation errors (`fix-settings-save`)
 - The server response stays `400 { code: 'validation_error', issues: [{ path, message }] }`; validation was not weakened.
 - The settings page injects bn/en field labels as `settings-field-labels` JSON from `buildSettingsLabels`. `src/lib/settings-errors.ts` turns `(path, message)` into readable lines and falls back to the raw path for unknown fields.

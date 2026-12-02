@@ -142,8 +142,10 @@ attributes. It only targets local D1. It deletes all local catalog rows
 (products, variants, images, and categories) and reloads the demo data; orders,
 settings, coupons, and the blocklist are left untouched.
 
-Copy `.dev.vars.example` to `.dev.vars` when you need local secrets, and set a long
-`ADMIN_PASSPHRASE` to use the admin. Never commit `.dev.vars`.
+Copy `.dev.vars.example` to `.dev.vars` for local secrets. `ADMIN_PASSPHRASE` is
+the only key that is active in the example; set a long value to use the admin.
+Uncomment only the optional keys you want to test (Turnstile and Steadfast each
+need both of their keys). Never commit `.dev.vars`.
 
 ## Admin
 

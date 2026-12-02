@@ -16,6 +16,18 @@ describe('Turnstile configuration', () => {
     expect(
       readTurnstileConfig({ TURNSTILE_SITE_KEY: '  ', TURNSTILE_SECRET_KEY: 'secret' }).enabled,
     ).toBe(false);
+    expect(
+      readTurnstileConfig({ TURNSTILE_SITE_KEY: '', TURNSTILE_SECRET_KEY: 'secret' }).enabled,
+    ).toBe(false);
+    expect(
+      readTurnstileConfig({ TURNSTILE_SITE_KEY: 'site', TURNSTILE_SECRET_KEY: '' }).enabled,
+    ).toBe(false);
+    expect(
+      readTurnstileConfig({ TURNSTILE_SITE_KEY: '', TURNSTILE_SECRET_KEY: '' }).enabled,
+    ).toBe(false);
+    expect(
+      readTurnstileConfig({ TURNSTILE_SITE_KEY: '  ', TURNSTILE_SECRET_KEY: '  ' }).enabled,
+    ).toBe(false);
   });
 });
 

@@ -1,4 +1,6 @@
+import { readFileSync } from 'node:fs';
 import { describe, expect, it, vi } from 'vitest';
+import { getCourier, isCourierConfigured } from '../../src/lib/courier';
 import { createSteadfastCourier } from '../../src/lib/courier/steadfast';
 import { CourierError } from '../../src/lib/courier/types';
 
@@ -34,17 +36,35 @@ const parcelInput = {
   totalLot: 2,
 };
 
-describe('Steadfast courier adapter', () => {
-  it('returns null when either secret is missing', () => {
-    expect(createSteadfastCourier({} as EnvKeys)).toBeNull();
-    expect(
-      createSteadfastCourier({ STEADFAST_API_KEY: 'only-api' } as EnvKeys),
-    ).toBeNull();
-    expect(
-      createSteadfastCourier({ STEADFAST_SECRET_KEY: 'only-secret' } as EnvKeys),
-    ).toBeNull();
+describe('Steadfast courier configuration', () => {
+  it('is not configured when either secret is missing, empty, or whitespace', () => {
+    const notConfigured: EnvKeys[] = [
+      {} as EnvKeys,
+      { STEADFAST_API_KEY: 'only-api' } as EnvKeys,
+      { STEADFAST_SECRET_KEY: 'only-secret' } as EnvKeys,
+      { STEADFAST_API_KEY: '', STEADFAST_SECRET_KEY: '' } as EnvKeys,
+      { STEADFAST_API_KEY: 'api-key', STEADFAST_SECRET_KEY: '' } as EnvKeys,
+      { STEADFAST_API_KEY: '', STEADFAST_SECRET_KEY: 'secret-key' } as EnvKeys,
+      { STEADFAST_API_KEY: '  ', STEADFAST_SECRET_KEY: 'secret-key' } as EnvKeys,
+    ];
+
+    for (const keys of notConfigured) {
+      expect(createSteadfastCourier(keys)).toBeNull();
+      expect(getCourier(keys as Env)).toBeNull();
+      expect(isCourierConfigured(keys as Env)).toBe(false);
+    }
+
+    expect(isCourierConfigured(env() as Env)).toBe(true);
   });
 
+  it('renders the admin courier panel only when configured', () => {
+    const page = readFileSync('src/pages/admin/orders/[id].astro', 'utf8');
+    expect(page).toContain('const courierConfigured = isCourierConfigured(env);');
+    expect(page).toContain('{courierConfigured && <CourierPanel');
+  });
+});
+
+describe('Steadfast courier adapter', () => {
   it('creates a parcel with the documented headers and body', async () => {
     const { fetcher, calls } = jsonFetcher({
       status: 200,

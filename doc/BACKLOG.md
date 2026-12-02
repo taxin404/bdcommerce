@@ -9,6 +9,7 @@ The current order of work is in doc/ROADMAP.md (Phase 8 is split into 8A launch-
 - BEFORE REAL LAUNCH: set the image address (custom-domain R2 URL for production; r2.dev only for testing) and run the Settings “Test” against a real stored image.
 - BEFORE REAL LAUNCH: decide whether Turnstile is enabled, review the fraud limits, and set a strong ADMIN_PASSPHRASE (16+ random characters).
 - BEFORE REAL LAUNCH: run the GUI test on the deployed shop (setup wizard, image upload, COD and bKash checkout, order lifecycle).
+- Share previews: serve JPEG (or PNG) versions of product images for og:image so Facebook, Messenger and WhatsApp previews work (WebP may not render); verify with Facebook's Sharing Debugger.
 
 ## Phase 8A (launch-critical, deferred follow-ups)
 - Nagad mobile dial link is deliberately omitted because no official nagad.com.bd page documents the USSD code. Add it only after an official source is found and record the URL in DECISIONS.md.

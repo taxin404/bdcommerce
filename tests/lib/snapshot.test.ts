@@ -1,0 +1,200 @@
+import { beforeEach, describe, expect, it } from 'vitest';
+import {
+  buildSnapshot,
+  invalidateSnapshotMemory,
+  parseSnapshot,
+  PUBLIC_CONFIG_KEYS,
+  readSnapshot,
+  scheduleSnapshot,
+  SNAPSHOT_MAX_ATTRIBUTES,
+  SNAPSHOT_MAX_BYTES,
+  SNAPSHOT_MAX_DESCRIPTION,
+  SNAPSHOT_MAX_PRODUCTS,
+  shouldRefreshSnapshot,
+  snapshotKey,
+  writeSnapshot,
+} from '../../src/lib/snapshot';
+import { FakeSnapshotBucket } from '../helpers/fake-r2';
+import { createTestDb, insertProduct, insertSetting } from '../helpers/d1-sqlite';
+
+const NOW = new Date('2026-01-01T00:00:00.000Z');
+
+function insertBulkProducts(
+  sqlite: ReturnType<typeof createTestDb>['sqlite'],
+  count: number,
+  options: { description?: string; attributes?: string; featured?: (id: number) => boolean } = {},
+): void {
+  const statement = sqlite.prepare(
+    `INSERT INTO products
+       (id, slug, title, title_bn, description, description_bn, category_id, price,
+        compare_at_price, status, track_stock, attributes, featured, created_at, updated_at)
+     VALUES (?, ?, ?, ?, ?, ?, NULL, ?, NULL, 'active', 1, ?, ?, ?, ?)`,
+  );
+  const now = NOW.toISOString();
+  sqlite.exec('BEGIN');
+  try {
+    for (let id = 1; id <= count; id += 1) {
+      statement.run(
+        id,
+        `product-${id}`,
+        `Product ${id}`,
+        `পণ্য ${id}`,
+        options.description ?? null,
+        null,
+        id * 10,
+        options.attributes ?? null,
+        options.featured?.(id) ? 1 : 0,
+        now,
+        now,
+      );
+    }
+    sqlite.exec('COMMIT');
+  } catch (error) {
+    sqlite.exec('ROLLBACK');
+    throw error;
+  }
+}
+
+describe('public snapshot', () => {
+  beforeEach(() => invalidateSnapshotMemory());
+
+  it('contains only the public settings keys', async () => {
+    const { db, sqlite } = createTestDb();
+    insertSetting(sqlite, 'name', { en: 'Public Shop', bn: 'পাবলিক শপ' });
+    insertSetting(sqlite, 'tagline', { en: 'Public tagline', bn: 'পাবলিক ট্যাগলাইন' });
+    insertSetting(sqlite, 'snapshot_id', '11111111-1111-1111-1111-111111111111');
+    insertSetting(sqlite, 'tracking', { fbPixelId: '1234567890', capi: true });
+    insertSetting(sqlite, 'fraud', {
+      enabled: true,
+      orderLimitPerPhone24h: 7,
+      orderLimitPerIp24h: 70,
+      advancePaymentForFlaggedPhones: true,
+    });
+    insertSetting(sqlite, 'smtp_password', 'top-secret-value');
+    insertSetting(sqlite, 'home_sections', [
+      { type: 'hero', title: { en: 'Welcome', bn: 'স্বাগতম' } },
+    ]);
+
+    const snapshot = await buildSnapshot(db, { now: NOW });
+    const serialized = JSON.stringify(snapshot);
+
+    expect(Object.keys(snapshot.config).sort()).toEqual([...PUBLIC_CONFIG_KEYS].sort());
+    expect(serialized).not.toContain('fbPixelId');
+    expect(serialized).not.toContain('orderLimitPerPhone24h');
+    expect(serialized).not.toContain('advancePaymentForFlaggedPhones');
+    expect(serialized).not.toContain('top-secret-value');
+    expect(serialized).not.toContain('smtp_password');
+    expect(serialized).not.toContain('snapshot_id');
+    expect(snapshot.config).not.toHaveProperty('tracking');
+    expect(snapshot.config).not.toHaveProperty('fraud');
+    expect(snapshot.generatedAt).toBe(NOW.toISOString());
+  });
+
+  it('caps active products at 2,000, featured first, and marks truncation', async () => {
+    const { db, sqlite } = createTestDb();
+    insertSetting(sqlite, 'name', { en: 'Bulk Shop', bn: 'বাল্ক শপ' });
+    insertBulkProducts(sqlite, 2_005, {
+      featured: (id) => id === 2_005 || id === 2_004,
+    });
+
+    const snapshot = await buildSnapshot(db, { now: NOW });
+
+    expect(snapshot.products).toHaveLength(SNAPSHOT_MAX_PRODUCTS);
+    expect(snapshot.products[0]?.id).toBe(2_005);
+    expect(snapshot.products[1]?.id).toBe(2_004);
+    expect(snapshot.truncated).toBe(true);
+  });
+
+  it('keeps the serialized snapshot under 3 MB and truncates fields', async () => {
+    const { db, sqlite } = createTestDb();
+    insertSetting(sqlite, 'name', { en: 'Big Shop', bn: 'বড় শপ' });
+    insertBulkProducts(sqlite, 700, {
+      description: 'd'.repeat(4_500),
+      attributes: JSON.stringify({ note: 'a'.repeat(2_200) }),
+    });
+
+    const snapshot = await buildSnapshot(db, { now: NOW });
+    const size = new TextEncoder().encode(JSON.stringify(snapshot)).length;
+
+    expect(size).toBeLessThanOrEqual(SNAPSHOT_MAX_BYTES);
+    expect(snapshot.truncated).toBe(true);
+    expect(snapshot.products.length).toBeLessThan(700);
+    for (const product of snapshot.products) {
+      expect(product.description?.length ?? 0).toBeLessThanOrEqual(SNAPSHOT_MAX_DESCRIPTION);
+      expect(product.attributes?.length ?? 0).toBeLessThanOrEqual(SNAPSHOT_MAX_ATTRIBUTES);
+    }
+  });
+});
+
+describe('snapshot storage', () => {
+  beforeEach(() => invalidateSnapshotMemory());
+
+  it('uses a random per-install key and discovers it without settings', async () => {
+    const { db, adapter, sqlite } = createTestDb();
+    insertSetting(sqlite, 'name', { en: 'Stored Shop', bn: 'সংরক্ষিত শপ' });
+    insertProduct(sqlite, { id: 1, slug: 'stored-product', title: 'Stored', price: 100 });
+
+    const bucket = new FakeSnapshotBucket();
+    const first = await writeSnapshot(db, bucket);
+
+    expect(first.key).toMatch(/^snapshot\/catalog-[0-9a-f-]{36}\.json$/);
+    expect(bucket.objects.has(first.key)).toBe(true);
+
+    const idRow = sqlite
+      .prepare("SELECT value FROM settings WHERE key = 'snapshot_id'")
+      .get() as { value: string };
+    const id = JSON.parse(idRow.value) as string;
+    expect(first.key).toBe(snapshotKey(id));
+
+    const second = await writeSnapshot(db, bucket);
+    expect(second.key).toBe(first.key);
+    expect(bucket.objects.size).toBe(1);
+
+    invalidateSnapshotMemory();
+    const withDb = await readSnapshot(bucket, { db });
+    expect(withDb?.products[0]?.slug).toBe('stored-product');
+
+    invalidateSnapshotMemory();
+    adapter.unavailable = true;
+    const withoutDb = await readSnapshot(bucket, { db });
+    expect(withoutDb?.products[0]?.slug).toBe('stored-product');
+  });
+
+  it('ignores corrupt objects', () => {
+    expect(parseSnapshot('not json')).toBeNull();
+    expect(parseSnapshot(JSON.stringify({ version: 99 }))).toBeNull();
+    expect(parseSnapshot(JSON.stringify({ version: 1, config: {}, sections: [] }))).toBeNull();
+  });
+
+  it('returns null when the only object is corrupt', async () => {
+    const bucket = new FakeSnapshotBucket();
+    await bucket.put('snapshot/catalog-bad.json', '{"version":1}');
+    expect(await readSnapshot(bucket)).toBeNull();
+  });
+
+  it('rebuilds only for successful admin mutations', () => {
+    expect(shouldRefreshSnapshot('POST', '/api/admin/products', 200)).toBe(true);
+    expect(shouldRefreshSnapshot('PATCH', '/api/admin/categories/4', 200)).toBe(true);
+    expect(shouldRefreshSnapshot('PUT', '/api/admin/settings', 200)).toBe(true);
+    expect(shouldRefreshSnapshot('POST', '/api/admin/upload', 201)).toBe(true);
+    expect(shouldRefreshSnapshot('POST', '/api/admin/products', 400)).toBe(false);
+    expect(shouldRefreshSnapshot('GET', '/api/admin/products', 200)).toBe(false);
+    expect(shouldRefreshSnapshot('POST', '/api/admin/session', 200)).toBe(false);
+  });
+
+  it('schedules the rewrite without blocking the response', async () => {
+    const { db, sqlite } = createTestDb();
+    insertProduct(sqlite, { id: 1, title: 'Scheduled', price: 100 });
+    const bucket = new FakeSnapshotBucket();
+    const waits: Promise<unknown>[] = [];
+
+    scheduleSnapshot({ DB: db, IMAGES: bucket } as unknown as Env, {
+      waitUntil(promise) {
+        waits.push(promise);
+      },
+    });
+
+    await Promise.all(waits);
+    expect(bucket.objects.size).toBe(1);
+  });
+});

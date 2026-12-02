@@ -11,12 +11,30 @@ import { adminProductRoutes } from './admin-products';
 import { adminSettingsRoutes } from './admin-settings';
 import { adminSetupRoutes } from './admin-setup';
 import { reindexProductFts } from '../../lib/search';
+import { scheduleSnapshot, shouldRefreshSnapshot } from '../../lib/snapshot';
 
 export const adminRoutes = new Hono<AdminEnv>();
 
 adminRoutes.route('/', adminAuthRoutes);
 
 adminRoutes.use('*', requireAdmin);
+
+// A successful product, category, settings, setup, preset, or image write
+// refreshes the public R2 snapshot after the response is sent.
+adminRoutes.use('*', async (c, next) => {
+  await next();
+  if (!shouldRefreshSnapshot(c.req.method, c.req.path, c.res.status)) return;
+
+  let executionCtx: { waitUntil(promise: Promise<unknown>): void } | undefined;
+  try {
+    executionCtx = c.executionCtx as unknown as {
+      waitUntil(promise: Promise<unknown>): void;
+    };
+  } catch {
+    executionCtx = undefined;
+  }
+  scheduleSnapshot(c.env, executionCtx);
+});
 
 adminRoutes.get('/session', (c) => {
   const session = c.get('admin');

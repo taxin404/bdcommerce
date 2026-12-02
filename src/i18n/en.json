@@ -793,5 +793,20 @@
     "rateLimited": "Too many tracking attempts. Please wait a minute and try again.",
     "found": "Order found",
     "updated": "Last updated"
+  },
+  "offline": {
+    "bannerTitle": "Browsing a saved copy",
+    "bannerText": "Our database is temporarily unavailable. You can browse the shop, but new orders are paused.",
+    "retry": "Try again",
+    "orderTitle": "Ordering is paused",
+    "orderText": "Our database is temporarily unavailable, so we cannot take a new order right now. Message or call us and we will confirm your order manually.",
+    "adminTitle": "Database unavailable",
+    "adminText": "The admin panel cannot load or save anything while the database is unavailable. This page recovers automatically; try again in a minute.",
+    "noSnapshotTitle": "The shop is temporarily unavailable",
+    "noSnapshotText": "We could not load the saved catalog. Please try again in a moment.",
+    "productMissing": "This product is not in the saved catalog.",
+    "moreProducts": "More products are available when the shop reconnects.",
+    "savedCatalog": "Saved catalog",
+    "readOnly": "Read-only view"
   }
 }

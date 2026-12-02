@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { formatBdt, toBanglaDigits } from '../../src/lib/money';
+import { formatBdt, formatPlainNumber, toBanglaDigits } from '../../src/lib/money';
 
 describe('toBanglaDigits', () => {
   it('maps every ASCII digit to its Bangla counterpart', () => {
@@ -58,5 +58,13 @@ describe('formatBdt', () => {
 
   it('rejects amounts beyond the safe integer range', () => {
     expect(() => formatBdt(1e21)).toThrow(RangeError);
+  });
+});
+
+describe('formatPlainNumber', () => {
+  it('uses Bangla digits only when the locale and setting ask for them', () => {
+    expect(formatPlainNumber(12, 'bn', true)).toBe('১২');
+    expect(formatPlainNumber(12, 'bn', false)).toBe('12');
+    expect(formatPlainNumber(12, 'en', true)).toBe('12');
   });
 });

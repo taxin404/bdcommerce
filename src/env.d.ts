@@ -9,6 +9,10 @@ interface Env {
   STEADFAST_API_KEY?: string;
   /** Optional Steadfast secret key. Courier buttons are hidden unless both keys are set. */
   STEADFAST_SECRET_KEY?: string;
+  /** Optional Meta Conversions API token. Server Purchase events run only when this is set. */
+  FB_CAPI_ACCESS_TOKEN?: string;
+  /** Optional Meta Test Events code. Leave unset in production. */
+  FB_CAPI_TEST_EVENT_CODE?: string;
   /**
    * Optional public R2 URL (r2.dev or a custom domain). Unset/empty means
    * images are streamed through the Worker `/img/*` route.
@@ -28,6 +32,10 @@ declare namespace Cloudflare {
     STEADFAST_API_KEY?: string;
     /** Optional Steadfast secret key. Courier buttons are hidden unless both keys are set. */
     STEADFAST_SECRET_KEY?: string;
+    /** Optional Meta Conversions API token. Server Purchase events run only when this is set. */
+    FB_CAPI_ACCESS_TOKEN?: string;
+    /** Optional Meta Test Events code. Leave unset in production. */
+    FB_CAPI_TEST_EVENT_CODE?: string;
     /**
      * Optional public R2 URL (r2.dev or a custom domain). Unset/empty means
      * images are streamed through the Worker `/img/*` route.

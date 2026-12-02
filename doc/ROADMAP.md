@@ -35,7 +35,8 @@ Only ADMIN_PASSPHRASE uncommented in .dev.vars.example. Turnstile and Steadfast 
 - Turnstile script load failure: friendly retry/fallback.
 - Deferred: Nagad dial link (no official USSD source found); QR orphan cleanup; verify the image-address Test against a real public R2 URL.
 
-### 8B. Polish, SEO, reach
+### 8B. Polish, SEO, reach — DONE (branch `phase-8b`)
+Delivered: canonical/hreflang/OG/Twitter, noindex rules, 160-char meta descriptions, sitemap + robots, optional Meta Pixel/Conversions API, floating Messenger/WhatsApp, editable About/Delivery/Returns, signed-cookie order confirmation, "My orders", WCAG AA contrast tests + dark/soft palette fixes, Bangla error messages/digits, free-shipping hint, localized mini-cart titles, and preset attribute fields in the product editor.
 - Bangla server-side error messages, accessibility fixes, Bangla digits, free-shipping progress hint.
 - SEO: canonical links, noindex for filtered shop URLs, meta descriptions, sitemap, robots, hreflang.
 - Facebook Pixel (only when configured) and optional Conversions API via waitUntil, floating Messenger/WhatsApp button, editable static pages.

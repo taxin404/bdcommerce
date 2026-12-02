@@ -13,6 +13,8 @@ export interface StoredCartLine extends CartLineInput {
   key: string;
   slug: string;
   title: string;
+  /** Bangla title, so the mini-cart re-renders in the current language. */
+  title_bn: string | null;
   variant_title: string | null;
   unit_price: number;
   image: string | null;
@@ -54,6 +56,7 @@ function normalizeLine(value: unknown): StoredCartLine | null {
     qty: line.qty,
     slug: cleanText(line.slug, 120),
     title: cleanText(line.title, 200),
+    title_bn: typeof line.title_bn === 'string' ? line.title_bn.slice(0, 200) : null,
     variant_title: typeof line.variant_title === 'string' ? line.variant_title.slice(0, 160) : null,
     unit_price: unitPrice,
     image: typeof line.image === 'string' ? line.image.slice(0, 500) : null,
@@ -121,6 +124,15 @@ export function cartCount(lines: readonly StoredCartLine[]): number {
 /** Display-only estimate. Checkout always asks the server. */
 export function cartSubtotal(lines: readonly StoredCartLine[]): number {
   return lines.reduce((total, line) => total + line.unit_price * line.qty, 0);
+}
+
+/** Amount still needed for free delivery, or 0 when reached; null when disabled. */
+export function freeShippingRemaining(
+  subtotal: number,
+  freeShippingOver: number | null,
+): number | null {
+  if (freeShippingOver === null) return null;
+  return Math.max(0, freeShippingOver - subtotal);
 }
 
 export function toCartItems(lines: readonly StoredCartLine[]): CartLineInput[] {

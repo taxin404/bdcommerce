@@ -3,7 +3,7 @@ import { env } from 'cloudflare:workers';
 import AdminLayout from '../../layouts/AdminLayout.astro';
 import { resolveAdminLocale } from '../../lib/admin-locale';
 import { formatDhakaDateTime } from '../../lib/datetime';
-import { formatBdt } from '../../lib/money';
+import { formatBdt, formatPlainNumber } from '../../lib/money';
 import { t } from '../../lib/i18n';
 import { countRoundTrips, logQueryCount } from '../../lib/query-log';
 import { loadConfig } from '../../lib/config';
@@ -13,6 +13,7 @@ if (requested === 'bn' || requested === 'en') {
   Astro.cookies.set('admin_locale', requested, {
     path: '/',
     sameSite: 'lax',
+    secure: Astro.url.protocol === 'https:',
     maxAge: 60 * 60 * 24 * 365,
   });
 }
@@ -47,8 +48,10 @@ const money = (amount: number) =>
     symbol: config.currency.symbol,
     bnDigits: config.currency.bnDigits,
   });
+const digit = (value: number) =>
+  formatPlainNumber(value, locale, config.currency.bnDigits);
 const couponValue = (type: string, value: number) =>
-  type === 'percent' ? `${value}%` : money(value);
+  type === 'percent' ? `${digit(value)}%` : money(value);
 const dhakaDateInput = (iso: string | null): string => {
   if (!iso) return '';
   const time = Date.parse(iso);
@@ -156,12 +159,12 @@ const inputClass =
             <td class="px-3 py-2">{couponValue(coupon.type, coupon.value)}</td>
             <td class="px-3 py-2">{money(coupon.min_subtotal)}</td>
             <td class="px-3 py-2">
-              {coupon.used}
-              {coupon.max_uses !== null ? ` / ${coupon.max_uses}` : ''}
+              {digit(coupon.used)}
+              {coupon.max_uses !== null ? ` / ${digit(coupon.max_uses)}` : ''}
             </td>
             <td class="px-3 py-2 text-xs text-slate-500">
               {coupon.starts_at ? formatDhakaDateTime(coupon.starts_at, locale) : '—'}
-              {' → '}
+              <span aria-hidden="true"> → </span>
               {coupon.ends_at ? formatDhakaDateTime(coupon.ends_at, locale) : '—'}
             </td>
             <td class="px-3 py-2">

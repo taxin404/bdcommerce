@@ -4,6 +4,7 @@ import type { AdminLocale } from '../lib/admin-locale';
 import { loadConfig } from '../lib/config';
 import { t } from '../lib/i18n';
 import { imageUrl, resolveImageBase } from '../lib/image';
+import { buildAttributeFieldsByCategory } from '../lib/preset-attributes';
 
 interface VariantData {
   id: number;
@@ -43,13 +44,19 @@ interface ProductData {
 interface Props {
   locale: AdminLocale;
   product: ProductData | null;
-  categories: Array<{ id: number; name: string }>;
+  categories: Array<{ id: number; slug: string; name: string }>;
 }
 
 const { locale, product, categories } = Astro.props;
 const config = await loadConfig(env.DB);
 const publicUrl = resolveImageBase(config.images.address, env.R2_PUBLIC_URL);
 const currencySymbol = config.currency.symbol;
+const attributeFieldsByCategory = buildAttributeFieldsByCategory(categories);
+const attributeFieldsJson = JSON.stringify({
+  byCategory: attributeFieldsByCategory,
+  values: product?.attributes ?? {},
+  locale,
+}).replace(/</g, '\\u003c');
 
 function optionsToText(options: Record<string, string>): string {
   return Object.entries(options)
@@ -76,6 +83,8 @@ function attributesToText(attributes: Record<string, unknown>): string {
   data-delete-confirm={t(locale, 'admin.product.deleteConfirm')}
   data-delete-image-confirm={t(locale, 'admin.product.deleteImage')}
 >
+  <script type="application/json" id="attribute-fields-json" set:html={attributeFieldsJson}></script>
+
   <section class="rounded-xl bg-white p-5 shadow-sm">
     <h2 class="mb-4 text-lg font-medium">
       {product ? t(locale, 'admin.product.edit') : t(locale, 'admin.product.new')}
@@ -143,7 +152,11 @@ function attributesToText(attributes: Record<string, unknown>): string {
           <option value="">{t(locale, 'admin.product.noCategory')}</option>
           {
             categories.map((category) => (
-              <option value={category.id} selected={product?.category_id === category.id}>
+              <option
+                value={category.id}
+                data-slug={category.slug}
+                selected={product?.category_id === category.id}
+              >
                 {category.name}
               </option>
             ))
@@ -208,6 +221,16 @@ function attributesToText(attributes: Record<string, unknown>): string {
         >{attributesToText(product?.attributes ?? {})}</textarea>
         <span class="mt-1 block text-xs text-slate-500">{t(locale, 'admin.product.attributesHint')}</span>
       </label>
+
+      <div class="hidden sm:col-span-2" data-attribute-section>
+        <span class="mb-1 block text-sm font-medium">
+          {t(locale, 'admin.product.attributeFields')}
+        </span>
+        <p class="text-xs text-slate-500">
+          {t(locale, 'admin.product.attributeFieldsHint')}
+        </p>
+        <div id="attribute-fields" class="mt-2 grid gap-3 sm:grid-cols-2"></div>
+      </div>
 
       <div class="flex flex-wrap gap-5 sm:col-span-2">
         <label class="flex items-center gap-2 text-sm">
@@ -437,12 +460,14 @@ function attributesToText(attributes: Record<string, unknown>): string {
 
 <script>
   import { adminErrorMessage } from '../scripts/admin-errors';
+  import { initAttributeFields } from '../scripts/admin-product-attributes';
 
   const form = document.getElementById('product-form') as HTMLFormElement | null;
   const variantRows = document.getElementById('variant-rows');
   const template = document.getElementById('variant-template') as HTMLTemplateElement | null;
   const addVariant = document.getElementById('add-variant');
   const saveStatus = document.getElementById('save-status');
+  const readAttributeValues = initAttributeFields(form);
 
   function parsePairs(value: string): Record<string, string> {
     const result: Record<string, string> = {};
@@ -508,7 +533,10 @@ function attributesToText(attributes: Record<string, unknown>): string {
       compare_at_price: text('compare_at_price') ? Number(text('compare_at_price')) : null,
       status: text('status') || 'draft',
       track_stock: data.get('track_stock') === 'on',
-      attributes: parseAttributes(text('attributes')),
+      attributes: {
+        ...parseAttributes(text('attributes')),
+        ...readAttributeValues(),
+      },
       featured: data.get('featured') === 'on',
       variants: collectVariants(),
     };

@@ -70,7 +70,7 @@ const hasHero = heroIndex !== -1;
             </p>
             <a
               href={section.href || '/shop'}
-              class="mt-6 inline-block rounded-[var(--radius)] bg-[var(--color-surface)] px-5 py-2.5 text-sm font-semibold text-[var(--color-primary)]"
+              class="mt-6 inline-block rounded-[var(--radius)] bg-[var(--color-surface)] px-5 py-2.5 text-sm font-semibold text-[var(--color-primary-text)]"
             >
               {t(locale, 'storefront.shopNow')}
             </a>
@@ -84,7 +84,7 @@ const hasHero = heroIndex !== -1;
             <h2 class="text-xl font-semibold">
               {localize(section.title) || t(locale, 'storefront.categories')}
             </h2>
-            <a href="/shop" class="text-sm font-medium text-[var(--color-primary)]">
+            <a href="/shop" class="text-sm font-medium text-[var(--color-primary-text)]">
               {t(locale, 'storefront.viewAll')}
             </a>
           </div>
@@ -114,8 +114,8 @@ const hasHero = heroIndex !== -1;
                 )}
             </h2>
             <a
-              href={section.type === 'featured' ? '/shop?sort=new' : '/shop'}
-              class="text-sm font-medium text-[var(--color-primary)]"
+              href={section.type === 'featured' ? '/shop?featured=1' : '/shop'}
+              class="text-sm font-medium text-[var(--color-primary-text)]"
             >
               {t(locale, 'storefront.viewAll')}
             </a>

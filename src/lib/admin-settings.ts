@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { contrastRatio, parseHexColor } from './contrast';
 import {
   loadConfigFromRows,
   localizedTextSchema,
@@ -26,7 +27,22 @@ const editableConfigSchema = siteConfigSchema.pick({
   social: true,
   fraud: true,
   contact: true,
+  pages: true,
+  tracking: true,
 });
+
+/** White button labels need 4.5:1 on the brand primary. */
+function requireReadablePrimary(theme: SiteConfig['theme'], ctx: z.RefinementCtx): void {
+  const primary = parseHexColor(theme.primary);
+  const white = parseHexColor('#ffffff');
+  if (primary && white && contrastRatio(primary, white) < 4.5) {
+    ctx.addIssue({
+      code: 'custom',
+      path: ['theme', 'primary'],
+      message: 'Primary must have 4.5:1 contrast with white button text',
+    });
+  }
+}
 
 function requireWalletNumbers(
   payments: SiteConfig['payments'],
@@ -49,6 +65,7 @@ export const settingsUpdateSchema = editableConfigSchema
   .strict()
   .superRefine((value, ctx) => {
     if (value.payments) requireWalletNumbers(value.payments, ctx);
+    if (value.theme) requireReadablePrimary(value.theme, ctx);
   });
 
 export type SettingsUpdate = z.infer<typeof settingsUpdateSchema>;
@@ -101,6 +118,8 @@ const CONFIG_KEYS = new Set([
   'social',
   'fraud',
   'contact',
+  'pages',
+  'tracking',
 ]);
 
 export function isSetupComplete(rows: { key: string; value: string }[]): boolean {

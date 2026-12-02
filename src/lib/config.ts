@@ -217,7 +217,12 @@ const socialSchema = z.object({
 });
 
 const trackingSchema = z.object({
-  fbPixelId: z.string(),
+  fbPixelId: z
+    .string()
+    .max(32)
+    .refine((value) => value === '' || /^\d{5,20}$/.test(value), {
+      message: 'Expected a numeric Meta Pixel ID',
+    }),
   capi: z.boolean(),
 });
 
@@ -232,6 +237,18 @@ const contactSchema = z.object({
   phone: z.string(),
   email: z.string(),
   address: localizedTextSchema,
+});
+
+/** Plain text only: rendered escaped with preserved line breaks, never as HTML. */
+export const staticPageSchema = z.object({
+  en: z.string().max(20_000),
+  bn: z.string().max(20_000),
+});
+
+const pagesSchema = z.object({
+  about: staticPageSchema,
+  delivery: staticPageSchema,
+  returns: staticPageSchema,
 });
 
 const imagesSchema = z.object({
@@ -258,6 +275,7 @@ export const siteConfigSchema = z.object({
   tracking: trackingSchema,
   fraud: fraudSchema,
   contact: contactSchema,
+  pages: pagesSchema,
 });
 
 export type SiteConfig = z.infer<typeof siteConfigSchema>;
@@ -295,6 +313,13 @@ function normalizeLegacyBase(base: SiteConfig): Record<string, unknown> {
     inventory: isPlainObject(raw.inventory)
       ? raw.inventory
       : { lowStockThreshold: 5 },
+    pages: isPlainObject(raw.pages)
+      ? raw.pages
+      : {
+          about: { en: '', bn: '' },
+          delivery: { en: '', bn: '' },
+          returns: { en: '', bn: '' },
+        },
   };
 }
 
@@ -336,12 +361,28 @@ export function loadConfigFromRows(rows: { key: string; value: string }[]): Site
   return mergeConfig(defaultConfig, overrides);
 }
 
-export async function loadConfig(db: D1Database): Promise<SiteConfig> {
+export interface SettingsRow {
+  key: string;
+  value: string;
+}
+
+export async function loadConfigRows(db: D1Database): Promise<SettingsRow[]> {
   const { results } = await db
     .prepare('SELECT key, value FROM settings')
-    .all<{ key: string; value: string }>();
+    .all<SettingsRow>();
+  return results;
+}
 
-  return loadConfigFromRows(results);
+export async function loadConfig(db: D1Database): Promise<SiteConfig> {
+  return loadConfigFromRows(await loadConfigRows(db));
+}
+
+/** One settings read for both the config and rows the caller also needs (salt). */
+export async function loadConfigWithRows(
+  db: D1Database,
+): Promise<{ config: SiteConfig; rows: SettingsRow[] }> {
+  const rows = await loadConfigRows(db);
+  return { config: loadConfigFromRows(rows), rows };
 }
 
 export { defaultConfig };

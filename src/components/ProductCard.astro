@@ -63,14 +63,14 @@ const money = (amount: number) =>
     ) : null}
 
     <h3 class="line-clamp-2 text-sm font-medium">
-      <a href={`/p/${product.slug}`} class="hover:text-[var(--color-primary)]">{title}</a>
+      <a href={`/p/${product.slug}`} class="hover:text-[var(--color-primary-text)]">{title}</a>
     </h3>
 
     <p class="flex flex-wrap items-baseline gap-2">
       {showFrom && (
         <span class="text-muted text-xs">{t(locale, 'storefront.from')}</span>
       )}
-      <span class="font-semibold text-[var(--color-primary)]">{money(displayPrice)}</span>
+      <span class="font-semibold text-[var(--color-primary-text)]">{money(displayPrice)}</span>
       {hasCompareAt && (
         <span class="text-muted text-xs line-through">{money(product.compare_at_price ?? 0)}</span>
       )}

@@ -53,13 +53,13 @@ body {
 }
 
 #product-stock[data-state='in'] {
-  color: #047857;
+  color: var(--color-success);
 }
 
 #product-stock[data-state='low'] {
-  color: #b45309;
+  color: var(--color-warning);
 }
 
 #product-stock[data-state='out'] {
-  color: #be123c;
+  color: var(--color-danger);
 }

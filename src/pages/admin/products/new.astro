@@ -10,14 +10,15 @@ if (requested === 'bn' || requested === 'en') {
   Astro.cookies.set('admin_locale', requested, {
     path: '/',
     sameSite: 'lax',
+    secure: Astro.url.protocol === 'https:',
     maxAge: 60 * 60 * 24 * 365,
   });
 }
 const locale = resolveAdminLocale(requested, Astro.cookies.get('admin_locale')?.value);
 
 const { results: categories } = await env.DB.prepare(
-  'SELECT id, name FROM categories ORDER BY sort, id',
-).all<{ id: number; name: string }>();
+  'SELECT id, slug, name FROM categories ORDER BY sort, id',
+).all<{ id: number; slug: string; name: string }>();
 ---
 
 <AdminLayout title={t(locale, 'admin.product.new')} locale={locale} current="product">

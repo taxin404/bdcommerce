@@ -43,10 +43,17 @@ export function labelForPath(path: string, labels: Record<string, string>): stri
   return path;
 }
 
-/** One “Field name: problem” line per issue, in the order the server sent them. */
+/**
+ * One “Field name: problem” line per issue, in the order the server sent them.
+ * The server injects localized `messages`; unknown Zod messages use `__fallback`.
+ */
 export function formatIssues(
   issues: readonly SettingsIssue[],
   labels: Record<string, string>,
+  messages: Record<string, string> = {},
 ): string[] {
-  return issues.map((issue) => `${labelForPath(issue.path, labels)}: ${issue.message}`);
+  return issues.map((issue) => {
+    const message = messages[issue.message] ?? messages.__fallback ?? issue.message;
+    return `${labelForPath(issue.path, labels)}: ${message}`;
+  });
 }

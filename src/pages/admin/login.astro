@@ -11,6 +11,7 @@ if (requested === 'bn' || requested === 'en') {
   Astro.cookies.set('admin_locale', requested, {
     path: '/',
     sameSite: 'lax',
+    secure: Astro.url.protocol === 'https:',
     maxAge: 60 * 60 * 24 * 365,
   });
 }

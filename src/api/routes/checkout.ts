@@ -1,5 +1,7 @@
 import { zValidator } from '@hono/zod-validator';
 import { Hono } from 'hono';
+import { parseCookieHeader } from '../../lib/auth';
+import { sendCapiPurchase } from '../../lib/capi';
 import { createCheckoutOrder, type CheckoutLineSnapshot } from '../../lib/checkout';
 import { loadConfigFromRows, type SiteConfig } from '../../lib/config';
 import {
@@ -19,7 +21,15 @@ import {
 import { resolveGeoSelection } from '../../lib/geo';
 import { isAllowedOrigin } from '../../lib/http';
 import { generateOrderNumber } from '../../lib/orders';
+import {
+  createOrderToken,
+  orderCookieName,
+  orderCookiePath,
+  saltFromRows,
+  serializeOrderCookie,
+} from '../../lib/order-token';
 import { normalizePhone } from '../../lib/phone';
+import { pixelIdFromConfig } from '../../lib/pixel';
 import { priceCart } from '../../lib/pricing';
 import { countRoundTrips, logQueryCount } from '../../lib/query-log';
 import { hitRateLimit, rateLimitKey } from '../../lib/rate-limit';
@@ -129,6 +139,28 @@ checkoutRoutes.post(
       });
       config = context.config;
 
+      // Short-lived HttpOnly cookie scoped to this order; used by both the new
+      // order and the idempotent-retry response so a lost response can refresh.
+      const orderSalt = saltFromRows(context.settings);
+      const passphrase = c.env.ADMIN_PASSPHRASE ?? '';
+      const setOrderCookie = async (number: string): Promise<void> => {
+        if (!orderSalt || !passphrase) return;
+        try {
+          const token = await createOrderToken({ passphrase, salt: orderSalt, number });
+          c.header(
+            'Set-Cookie',
+            serializeOrderCookie({
+              name: orderCookieName(number),
+              value: token,
+              path: orderCookiePath(number),
+              secure: new URL(c.req.url).protocol === 'https:',
+            }),
+          );
+        } catch {
+          // Without a token the confirmation page falls back to the phone form.
+        }
+      };
+
       const paymentConfig =
         paymentMethod === 'cod'
           ? config.payments.cod
@@ -156,6 +188,7 @@ checkoutRoutes.post(
             409,
           );
         }
+        await setOrderCookie(context.existing.number);
         return c.json({
           ok: true,
           data: {
@@ -320,6 +353,52 @@ checkoutRoutes.post(
       });
 
       if (result.ok) {
+        await setOrderCookie(result.order.number);
+
+        // A brand-new order only: an idempotent retry or a race loss already
+        // sent (or is sending) its own Purchase event.
+        if (!result.existing) {
+          const capiPixelId = pixelIdFromConfig(config);
+          const capiToken = c.env.FB_CAPI_ACCESS_TOKEN?.trim();
+          if (capiPixelId && capiToken && config.tracking.capi) {
+            const cookieHeader = c.req.header('cookie') ?? null;
+            const task = sendCapiPurchase({
+              pixelId: capiPixelId,
+              accessToken: capiToken,
+              eventId: `purchase:${result.order.number}`,
+              eventTime: Math.floor(Date.parse(result.order.created_at) / 1000),
+              sourceUrl: `${new URL(c.req.url).origin}/`,
+              value: result.order.total,
+              currency: config.currency.code,
+              orderNumber: result.order.number,
+              lines: priced.lines
+                .filter((line) => line.available)
+                .map((line) => ({
+                  id: String(line.product_id),
+                  quantity: line.qty,
+                  item_price: line.unit_price,
+                })),
+              user: {
+                email: customer.email,
+                phone: customer.phone,
+                name: customer.name,
+                district: customer.district,
+                country: 'bd',
+                clientIp: remoteIp,
+                clientUserAgent: c.req.header('user-agent'),
+                fbp: parseCookieHeader(cookieHeader, '_fbp'),
+                fbc: parseCookieHeader(cookieHeader, '_fbc'),
+              },
+              testEventCode: c.env.FB_CAPI_TEST_EVENT_CODE?.trim() || null,
+            });
+            try {
+              c.executionCtx.waitUntil(task);
+            } catch {
+              // Without an execution context the promise still runs; checkout must not block.
+            }
+          }
+        }
+
         return c.json(
           {
             ok: true,

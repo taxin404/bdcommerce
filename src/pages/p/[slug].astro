@@ -6,6 +6,7 @@ import { t } from '../../lib/i18n';
 import { imageUrl, resolveImageBase } from '../../lib/image';
 import { pickLocalized, resolveLocale } from '../../lib/locale';
 import { formatBdt, toBanglaDigits } from '../../lib/money';
+import { pixelIdFromConfig } from '../../lib/pixel';
 import { isProductInStock, pickDefaultVariant } from '../../lib/product';
 import { countCalls, logQueryCount } from '../../lib/query-log';
 import { buildProductJsonLd, serializeJsonLd } from '../../lib/structured-data';
@@ -16,6 +17,7 @@ if (requested === 'bn' || requested === 'en') {
   Astro.cookies.set('locale', requested, {
     path: '/',
     sameSite: 'lax',
+    secure: Astro.url.protocol === 'https:',
     maxAge: 60 * 60 * 24 * 365,
   });
 }
@@ -167,6 +169,9 @@ const mainImage = images[0]
 const mainImageLarge = images[0]
   ? imageUrl(images[0].r2_key, 'full', publicUrl)
   : '/placeholder.svg';
+const ogImage = images[0]
+  ? new URL(mainImage, Astro.url.origin).href
+  : new URL('/og-default.png', Astro.url.origin).href;
 
 const canonical = new URL(`/p/${product.slug}`, Astro.url.origin).href;
 const jsonLdImages = images.length
@@ -189,23 +194,33 @@ const jsonLd = serializeJsonLd(
 );
 
 const shopName = config.name[locale] || config.name.en;
+const pixelId = pixelIdFromConfig(config);
 ---
 
-<StorefrontLayout title={`${title} · ${shopName}`} description={description} locale={locale} config={config}>
+<StorefrontLayout
+  title={`${title} · ${shopName}`}
+  description={description}
+  locale={locale}
+  config={config}
+  canonical={canonical}
+  ogType="product"
+  ogImage={ogImage}
+  ogPrice={{ amount: displayPrice, currency: config.currency.code }}
+>
   <Fragment slot="head">
     <script type="application/ld+json" set:html={jsonLd} />
   </Fragment>
 
   <nav aria-label="Breadcrumb" class="text-muted mb-4 flex flex-wrap gap-1 text-sm">
-    <a href="/" class="hover:text-[var(--color-primary)]">{t(locale, 'storefront.breadcrumbHome')}</a>
+    <a href="/" class="hover:text-[var(--color-primary-text)]">{t(locale, 'storefront.breadcrumbHome')}</a>
     <span aria-hidden="true">/</span>
-    <a href="/shop" class="hover:text-[var(--color-primary)]">{t(locale, 'storefront.breadcrumbShop')}</a>
+    <a href="/shop" class="hover:text-[var(--color-primary-text)]">{t(locale, 'storefront.breadcrumbShop')}</a>
     {categoryName && product.category_slug && (
       <>
         <span aria-hidden="true">/</span>
         <a
           href={`/shop?category=${product.category_slug}`}
-          class="hover:text-[var(--color-primary)]"
+          class="hover:text-[var(--color-primary-text)]"
         >
           {categoryName}
         </a>
@@ -264,7 +279,7 @@ const shopName = config.name[locale] || config.name.en;
       <h1 class="text-2xl font-semibold sm:text-3xl">{title}</h1>
 
       <p class="mt-3 flex flex-wrap items-baseline gap-3" aria-live="polite">
-        <span id="product-price" class="text-2xl font-bold text-[var(--color-primary)]">
+        <span id="product-price" class="text-2xl font-bold text-[var(--color-primary-text)]">
           {money(displayPrice)}
         </span>
         {product.compare_at_price !== null && (
@@ -342,7 +357,9 @@ const shopName = config.name[locale] || config.name.en;
         product={{
           id: product.id,
           slug: product.slug,
-          title,
+          // The English column, so the mini-cart can pick bn/en at render time.
+          title: product.title,
+          title_bn: product.title_bn,
           price: displayPrice,
           image: mainImage,
         }}
@@ -354,6 +371,7 @@ const shopName = config.name[locale] || config.name.en;
           sku: variant.sku,
         }))}
         trackStock={stockTracked}
+        currency={config.currency.code}
       />
 
       {description && (
@@ -379,6 +397,30 @@ const shopName = config.name[locale] || config.name.en;
     </section>
   </div>
 </StorefrontLayout>
+
+{
+  pixelId && (
+    <script
+      is:inline
+      define:vars={{
+        contentId: String(product.id),
+        contentName: title,
+        value: displayPrice,
+        currency: config.currency.code,
+      }}
+    >
+      if (typeof window.fbq === 'function') {
+        window.fbq('track', 'ViewContent', {
+          content_ids: [contentId],
+          content_type: 'product',
+          content_name: contentName,
+          value,
+          currency,
+        });
+      }
+    </script>
+  )
+}
 
 <script>
   const mainImage = document.getElementById('product-image') as HTMLImageElement | null;

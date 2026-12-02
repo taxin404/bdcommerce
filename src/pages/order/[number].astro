@@ -2,20 +2,33 @@
 import { env } from 'cloudflare:workers';
 import StorefrontLayout from '../../layouts/StorefrontLayout.astro';
 import { formatOrderAddress } from '../../lib/address';
-import { loadConfig, loadConfigFromRows } from '../../lib/config';
+import { loadConfigFromRows, loadConfigWithRows } from '../../lib/config';
 import { formatDhakaDateTime } from '../../lib/datetime';
 import { t } from '../../lib/i18n';
 import { resolveLocale } from '../../lib/locale';
 import { formatBdt, toBanglaDigits } from '../../lib/money';
-import { findOrderForCustomer, ORDER_NUMBER_PATTERN } from '../../lib/orders';
-import { normalizePhone } from '../../lib/phone';
+import {
+  orderCookieName,
+  saltFromRows,
+  verifyOrderToken,
+} from '../../lib/order-token';
+import {
+  findOrderByNumber,
+  findOrderForCustomer,
+  listOrderItems,
+  ORDER_NUMBER_PATTERN,
+} from '../../lib/orders';
+import { isValidPhone, normalizePhone } from '../../lib/phone';
+import { pixelIdFromConfig } from '../../lib/pixel';
 import { countRoundTrips, logQueryCount } from '../../lib/query-log';
+import { hitRateLimit, rateLimitKey } from '../../lib/rate-limit';
 
 const requested = Astro.url.searchParams.get('lang');
 if (requested === 'bn' || requested === 'en') {
   Astro.cookies.set('locale', requested, {
     path: '/',
     sameSite: 'lax',
+    secure: Astro.url.protocol === 'https:',
     maxAge: 60 * 60 * 24 * 365,
   });
 }
@@ -25,8 +38,17 @@ if (!ORDER_NUMBER_PATTERN.test(number)) return Astro.rewrite('/404');
 
 let phoneInput = '';
 let submitted = false;
+let rateLimited = false;
 if (Astro.request.method === 'POST') {
   submitted = true;
+
+  // Same best-effort limiter as /track: the phone POST exposes full order
+  // details, so it must not be brute-forceable.
+  const remoteIp = Astro.request.headers.get('cf-connecting-ip')?.trim() || null;
+  if (remoteIp) {
+    rateLimited = !hitRateLimit(rateLimitKey('order-lookup', remoteIp), 10, 60_000).allowed;
+  }
+
   try {
     const data = await Astro.request.formData();
     phoneInput = String(data.get('phone') ?? '');
@@ -37,9 +59,12 @@ if (Astro.request.method === 'POST') {
 
 const { value: db, count } = countRoundTrips(env.DB);
 let config;
+let salt: string | null = null;
 let unavailable = false;
 try {
-  config = await loadConfig(db);
+  const loaded = await loadConfigWithRows(db);
+  config = loaded.config;
+  salt = saltFromRows(loaded.rows);
 } catch {
   config = loadConfigFromRows([]);
   unavailable = true;
@@ -52,19 +77,44 @@ const locale = resolveLocale(
 );
 
 let result: Awaited<ReturnType<typeof findOrderForCustomer>> = null;
+let tokenValid = false;
 if (!unavailable) {
-  const normalizedPhone = phoneInput ? normalizePhone(phoneInput) : null;
-  if (normalizedPhone) {
+  const token = Astro.cookies.get(orderCookieName(number))?.value ?? null;
+  if (token && salt && env.ADMIN_PASSPHRASE) {
     try {
-      result = await findOrderForCustomer(db, number, normalizedPhone);
+      tokenValid = await verifyOrderToken({
+        passphrase: env.ADMIN_PASSPHRASE,
+        salt,
+        number,
+        token,
+      });
+    } catch {
+      tokenValid = false;
+    }
+  }
+
+  if (tokenValid) {
+    try {
+      const order = await findOrderByNumber(db, number);
+      if (order) result = { order, items: await listOrderItems(db, order.id) };
     } catch {
       unavailable = true;
+    }
+  } else if (!rateLimited && isValidPhone(phoneInput)) {
+    const normalizedPhone = normalizePhone(phoneInput);
+    if (normalizedPhone) {
+      try {
+        result = await findOrderForCustomer(db, number, normalizedPhone);
+      } catch {
+        unavailable = true;
+      }
     }
   }
 }
 logQueryCount('order', count());
 
 Astro.response.headers.set('Cache-Control', 'no-store');
+Astro.response.headers.set('Referrer-Policy', 'no-referrer');
 const shopName = config.name[locale] || config.name.en;
 const qtyLabel = (qty: number) =>
   config.currency.bnDigits ? toBanglaDigits(qty) : String(qty);
@@ -99,11 +149,19 @@ const order = result?.order ?? null;
 const title = order
   ? `${t(locale, 'order.confirmedTitle')} · ${order.number}`
   : `${t(locale, 'order.title')} · ${number}`;
+
+const pixelId = pixelIdFromConfig(config);
+const purchaseContents = (result?.items ?? []).map((item) => ({
+  id: item.product_id !== null ? String(item.product_id) : number,
+  quantity: item.qty,
+  item_price: item.unit_price,
+}));
+const purchaseItems = (result?.items ?? []).reduce((total, item) => total + item.qty, 0);
+const justPlaced = Boolean(tokenValid && result);
 ---
 
-<StorefrontLayout title={`${title} · ${shopName}`} locale={locale} config={config}>
+<StorefrontLayout title={`${title} · ${shopName}`} locale={locale} config={config} noindex>
   <Fragment slot="head">
-    <meta name="robots" content="noindex" />
     <meta name="referrer" content="no-referrer" />
   </Fragment>
 
@@ -219,8 +277,13 @@ const title = order
     <div class="card mx-auto max-w-md p-6">
       <h1 class="text-xl font-semibold">{t(locale, 'order.verifyTitle')}</h1>
       <p class="text-muted mt-2 text-sm">{t(locale, 'order.verifyText')}</p>
-      {submitted && (
-        <p class="mt-3 text-sm" role="alert" style="color:#be123c">
+      {rateLimited && (
+        <p class="mt-3 text-sm" role="alert" style="color:var(--color-danger)">
+          {t(locale, 'track.rateLimited')}
+        </p>
+      )}
+      {submitted && !rateLimited && (
+        <p class="mt-3 text-sm" role="alert" style="color:var(--color-danger)">
           {t(locale, 'order.notFoundText')}
         </p>
       )}
@@ -246,3 +309,44 @@ const title = order
     </div>
   )}
 </StorefrontLayout>
+
+{
+  pixelId && justPlaced && order && (
+    <script
+      is:inline
+      define:vars={{
+        orderNumber: order.number,
+        currency: config.currency.code,
+        total: order.total,
+        contents: purchaseContents,
+        items: purchaseItems,
+      }}
+    >
+      try {
+        var key = 'fb_purchase_' + orderNumber;
+        if (!window.localStorage.getItem(key)) {
+          if (typeof window.fbq === 'function') {
+            window.fbq(
+              'track',
+              'Purchase',
+              {
+                content_ids: contents.map(function (item) {
+                  return item.id;
+                }),
+                content_type: 'product',
+                contents: contents,
+                currency: currency,
+                value: total,
+                num_items: items,
+              },
+              { eventID: 'purchase:' + orderNumber },
+            );
+          }
+          window.localStorage.setItem(key, '1');
+        }
+      } catch {
+        /* storage or the Pixel can be blocked; the order page still works */
+      }
+    </script>
+  )
+}

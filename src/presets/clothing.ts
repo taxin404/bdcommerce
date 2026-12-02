@@ -13,11 +13,28 @@ export const clothingPreset: BusinessPreset = {
     { slug: 'saree', name: 'Saree', name_bn: 'শাড়ি', parent: 'clothing', sort: 2 },
   ],
   attributeFields: [
-    { key: 'fabric', label: { en: 'Fabric', bn: 'কাপড়' } },
-    { key: 'fit', label: { en: 'Fit', bn: 'ফিট' } },
-    { key: 'care', label: { en: 'Care', bn: 'যত্ন' } },
-    { key: 'size', label: { en: 'Size', bn: 'সাইজ' }, options: ['S', 'M', 'L', 'XL'] },
-    { key: 'color', label: { en: 'Colour', bn: 'রঙ' } },
+    {
+      key: 'fabric',
+      label: { en: 'Fabric', bn: 'কাপড়' },
+      categories: ['panjabi', 'saree'],
+    },
+    { key: 'fit', label: { en: 'Fit', bn: 'ফিট' }, categories: ['panjabi'] },
+    {
+      key: 'care',
+      label: { en: 'Care', bn: 'যত্ন' },
+      categories: ['panjabi', 'saree'],
+    },
+    {
+      key: 'size',
+      label: { en: 'Size', bn: 'সাইজ' },
+      options: ['S', 'M', 'L', 'XL'],
+      categories: ['panjabi'],
+    },
+    {
+      key: 'color',
+      label: { en: 'Colour', bn: 'রঙ' },
+      categories: ['panjabi', 'saree'],
+    },
   ],
   products: [
     {

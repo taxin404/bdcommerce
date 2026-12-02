@@ -16,6 +16,18 @@
       return {};
     }
   })();
+  const fieldMessages = (() => {
+    const node = document.getElementById('settings-field-messages');
+    if (!node?.textContent) return {} as Record<string, string>;
+    try {
+      const parsed = JSON.parse(node.textContent) as unknown;
+      return typeof parsed === 'object' && parsed !== null && !Array.isArray(parsed)
+        ? (parsed as Record<string, string>)
+        : {};
+    } catch {
+      return {};
+    }
+  })();
   const logoInput = document.getElementById('logo-value') as HTMLInputElement | null;
   const logoFile = document.getElementById('logo-file') as HTMLInputElement | null;
   const logoButton = document.getElementById('logo-upload') as HTMLButtonElement | null;
@@ -93,6 +105,14 @@
       'fraud.orderLimitPerPhone24h': '#fraud-phone-limit',
       'fraud.orderLimitPerIp24h': '#fraud-ip-limit',
       'fraud.advancePaymentForFlaggedPhones': '#fraud-advance',
+      'tracking.fbPixelId': 'input[name=tracking_fb_pixel_id]',
+      'tracking.capi': '#tracking-capi',
+      'pages.about.en': 'textarea[name=page_about_en]',
+      'pages.about.bn': 'textarea[name=page_about_bn]',
+      'pages.delivery.en': 'textarea[name=page_delivery_en]',
+      'pages.delivery.bn': 'textarea[name=page_delivery_bn]',
+      'pages.returns.en': 'textarea[name=page_returns_en]',
+      'pages.returns.bn': 'textarea[name=page_returns_bn]',
     };
 
     if (exact[path]) return document.querySelector<HTMLElement>(exact[path]);
@@ -528,6 +548,16 @@
         whatsapp: value('social_whatsapp'),
         instagram: value('social_instagram'),
       },
+      tracking: {
+        fbPixelId: value('tracking_fb_pixel_id'),
+        capi:
+          (document.getElementById('tracking-capi') as HTMLInputElement | null)?.checked ?? false,
+      },
+      pages: {
+        about: { en: value('page_about_en'), bn: value('page_about_bn') },
+        delivery: { en: value('page_delivery_en'), bn: value('page_delivery_bn') },
+        returns: { en: value('page_returns_en'), bn: value('page_returns_bn') },
+      },
       home_sections: sections,
     };
 
@@ -556,7 +586,7 @@
           Array.isArray(issues) &&
           issues.length > 0
         ) {
-          const lines = formatIssues(issues, fieldLabels);
+          const lines = formatIssues(issues, fieldLabels, fieldMessages);
           showStatusLines(lines, true);
           const first = issues.find((issue) => inputForPath(issue.path));
           if (first) highlightInput(inputForPath(first.path));

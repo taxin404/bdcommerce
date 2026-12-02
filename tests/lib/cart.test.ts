@@ -5,6 +5,7 @@ import {
   cartLineKey,
   cartSignature,
   cartSubtotal,
+  freeShippingRemaining,
   hasDuplicateCartLines,
   mergeCartLine,
   parseStoredCart,
@@ -23,6 +24,7 @@ function line(overrides: Partial<StoredCartLine> = {}): StoredCartLine {
     qty: 1,
     slug: 'cotton-panjabi',
     title: 'Cotton Panjabi',
+    title_bn: 'কটন পাঞ্জাবি',
     variant_title: null,
     unit_price: 1250,
     image: '/placeholder.svg',
@@ -87,5 +89,21 @@ describe('cart storage helpers', () => {
         { product_id: 1, variant_id: 3, qty: 2 },
       ]),
     ).toBe(false);
+  });
+
+  it('keeps the Bangla title so the mini-cart follows the language', () => {
+    const [parsed] = parseStoredCart([
+      { product_id: 1, qty: 1, title: 'Cotton Panjabi', title_bn: 'কটন পাঞ্জাবি', unit_price: 10 },
+    ]);
+    expect(parsed?.title_bn).toBe('কটন পাঞ্জাবি');
+  });
+});
+
+describe('free-shipping hint', () => {
+  it('computes the amount still needed', () => {
+    expect(freeShippingRemaining(500, 1000)).toBe(500);
+    expect(freeShippingRemaining(1000, 1000)).toBe(0);
+    expect(freeShippingRemaining(1200, 1000)).toBe(0);
+    expect(freeShippingRemaining(1200, null)).toBeNull();
   });
 });

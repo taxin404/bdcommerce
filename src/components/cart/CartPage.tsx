@@ -4,6 +4,7 @@ import {
   cartCount,
   cartSignature,
   cartSubtotal,
+  freeShippingRemaining,
   type StoredCartLine,
 } from '../../lib/cart';
 import {
@@ -23,6 +24,7 @@ interface Props {
   locale: Locale;
   symbol: string;
   bnDigits: boolean;
+  freeShippingOver: number | null;
 }
 
 function reasonLabel(line: PricedLine, locale: Locale): string {
@@ -40,7 +42,7 @@ function reasonLabel(line: PricedLine, locale: Locale): string {
   }
 }
 
-export default function CartPage({ locale, symbol, bnDigits }: Props) {
+export default function CartPage({ locale, symbol, bnDigits, freeShippingOver }: Props) {
   const [lines, setLines] = useState<StoredCartLine[]>([]);
   const [ready, setReady] = useState(false);
   const [priced, setPriced] = useState<PricedCart | null>(null);
@@ -127,6 +129,7 @@ export default function CartPage({ locale, symbol, bnDigits }: Props) {
 
   const hasUnavailable = Boolean(priced && !priced.all_available);
   const subtotal = priced ? priced.subtotal : cartSubtotal(lines);
+  const freeShippingLeft = freeShippingRemaining(subtotal, freeShippingOver);
 
   return (
     <div>
@@ -151,7 +154,7 @@ export default function CartPage({ locale, symbol, bnDigits }: Props) {
 
       {loading && <p class="text-muted mb-3 text-sm">{t(locale, 'cart.updating')}</p>}
       {error && (
-        <p class="mb-3 text-sm" role="alert" style="color:#be123c">
+        <p class="mb-3 text-sm" role="alert" style="color:var(--color-danger)">
           {error}
         </p>
       )}
@@ -161,7 +164,7 @@ export default function CartPage({ locale, symbol, bnDigits }: Props) {
           const serverLine = pricedByKey.get(stored.key);
           const title = serverLine?.title
             ? pickLocalized(serverLine.title, serverLine.title_bn, locale)
-            : stored.title;
+            : pickLocalized(stored.title, stored.title_bn, locale);
           const available = serverLine ? serverLine.available : true;
           const variantTitle = serverLine?.variant_title ?? stored.variant_title;
           const unitPrice = serverLine?.unit_price ?? stored.unit_price;
@@ -186,7 +189,7 @@ export default function CartPage({ locale, symbol, bnDigits }: Props) {
                 </a>
                 {variantTitle && <p class="text-muted text-sm">{variantTitle}</p>}
                 {!available && (
-                  <p class="text-sm" style="color:#be123c" role="status">
+                  <p class="text-sm" style="color:var(--color-danger)" role="status">
                     {serverLine ? reasonLabel(serverLine, locale) : t(locale, 'cart.unavailable')}
                   </p>
                 )}
@@ -238,8 +241,18 @@ export default function CartPage({ locale, symbol, bnDigits }: Props) {
         </p>
         <p class="text-muted mt-1 text-sm">{t(locale, 'cart.shippingAtCheckout')}</p>
 
+        {freeShippingLeft !== null && (
+          <p class="text-muted mt-1 text-sm">
+            {freeShippingLeft === 0
+              ? t(locale, 'cart.freeShippingReached')
+              : t(locale, 'cart.freeShippingRemaining', {
+                  amount: money(freeShippingLeft),
+                })}
+          </p>
+        )}
+
         {hasUnavailable && (
-          <p class="mt-2 text-sm" role="alert" style="color:#be123c">
+          <p class="mt-2 text-sm" role="alert" style="color:var(--color-danger)">
             {t(locale, 'cart.unavailable')}
           </p>
         )}

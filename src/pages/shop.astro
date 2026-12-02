@@ -12,7 +12,9 @@ import { buildFtsQuery } from '../lib/search';
 import {
   SHOP_PAGE_SIZE,
   encodeCursor,
+  isShopIndexable,
   parseShopQuery,
+  shopCanonicalPath,
   type ShopSort,
 } from '../lib/shop';
 import { loadStorefront } from '../lib/storefront';
@@ -22,6 +24,7 @@ if (requested === 'bn' || requested === 'en') {
   Astro.cookies.set('locale', requested, {
     path: '/',
     sameSite: 'lax',
+    secure: Astro.url.protocol === 'https:',
     maxAge: 60 * 60 * 24 * 365,
   });
 }
@@ -51,6 +54,7 @@ const { results: categories } = await db
 const selectedCategory = query.category
   ? categories.find((category) => category.slug === query.category)
   : undefined;
+if (query.category && !selectedCategory) return Astro.rewrite('/404');
 const categoryIds = selectedCategory
   ? [
       selectedCategory.id,
@@ -73,6 +77,10 @@ if (ftsQuery) {
 if (categoryIds.length) {
   where.push(`p.category_id IN (${categoryIds.map(() => '?').join(', ')})`);
   bindings.push(...categoryIds);
+}
+
+if (query.featured) {
+  where.push('p.featured = 1');
 }
 
 if (query.cursor) {
@@ -121,6 +129,7 @@ const nextCursor =
 function shopHref(overrides: {
   sort?: ShopSort;
   category?: string | null;
+  featured?: boolean;
   cursor?: string | null;
 }): string {
   const params = new URLSearchParams();
@@ -130,6 +139,9 @@ function shopHref(overrides: {
     overrides.category === undefined ? query.category : overrides.category;
   if (category) params.set('category', category);
 
+  const featured = overrides.featured === undefined ? query.featured : overrides.featured;
+  if (featured) params.set('featured', '1');
+
   const sort = overrides.sort ?? query.sort;
   if (sort !== 'new') params.set('sort', sort);
   if (overrides.cursor) params.set('cursor', overrides.cursor);
@@ -137,6 +149,9 @@ function shopHref(overrides: {
   const search = params.toString();
   return `/shop${search ? `?${search}` : ''}`;
 }
+
+const indexable = isShopIndexable(query);
+const canonical = new URL(shopCanonicalPath(query), Astro.url.origin).href;
 
 const topCategories = categories.filter((category) => category.parent_id === null);
 const filterCategories = topCategories.flatMap((category) => [
@@ -159,7 +174,9 @@ const heading = selectedCategory
   ? pickLocalized(selectedCategory.name, selectedCategory.name_bn, locale)
   : query.q
     ? t(locale, 'storefront.searchResults', { query: query.q })
-    : t(locale, 'storefront.allProducts');
+    : query.featured
+      ? t(locale, 'storefront.featured')
+      : t(locale, 'storefront.allProducts');
 
 const shopName = config.name[locale] || config.name.en;
 const publicUrl = resolveImageBase(config.images.address, env.R2_PUBLIC_URL);
@@ -167,14 +184,16 @@ const publicUrl = resolveImageBase(config.images.address, env.R2_PUBLIC_URL);
 
 <StorefrontLayout
   title={`${heading} · ${shopName}`}
-  description={t(locale, 'storefront.allProducts')}
+  description={heading}
   locale={locale}
   config={config}
+  canonical={canonical}
+  noindex={!indexable}
 >
   <nav aria-label="Breadcrumb" class="text-muted mb-4 text-sm">
-    <a href="/" class="hover:text-[var(--color-primary)]">{t(locale, 'storefront.breadcrumbHome')}</a>
+    <a href="/" class="hover:text-[var(--color-primary-text)]">{t(locale, 'storefront.breadcrumbHome')}</a>
     <span aria-hidden="true"> / </span>
-    <a href="/shop" class="hover:text-[var(--color-primary)]">{t(locale, 'storefront.breadcrumbShop')}</a>
+    <a href="/shop" class="hover:text-[var(--color-primary-text)]">{t(locale, 'storefront.breadcrumbShop')}</a>
     {selectedCategory && (
       <>
         <span aria-hidden="true"> / </span>
@@ -187,14 +206,17 @@ const publicUrl = resolveImageBase(config.images.address, env.R2_PUBLIC_URL);
     <div>
       <h1 class="text-2xl font-semibold">{heading}</h1>
       <p class="text-muted mt-1 text-sm">
-        {t(locale, 'storefront.results', { count: resultCount })}
+        {t(locale, 'storefront.showing', { count: resultCount })}
       </p>
     </div>
 
     <form action="/shop" method="get" role="search" class="flex gap-2">
       {query.category && <input type="hidden" name="category" value={query.category} />}
+      {query.featured && <input type="hidden" name="featured" value="1" />}
       {query.sort !== 'new' && <input type="hidden" name="sort" value={query.sort} />}
+      <label class="sr-only" for="shop-search">{t(locale, 'common.search')}</label>
       <input
+        id="shop-search"
         type="search"
         name="q"
         value={query.q}
@@ -205,7 +227,7 @@ const publicUrl = resolveImageBase(config.images.address, env.R2_PUBLIC_URL);
         {t(locale, 'common.search')}
       </button>
       {query.q && (
-        <a href={shopHref({ category: query.category })} class="self-center text-sm underline">
+        <a href={shopHref({ category: query.category, featured: false })} class="self-center text-sm underline">
           {t(locale, 'storefront.clearSearch')}
         </a>
       )}
@@ -214,10 +236,11 @@ const publicUrl = resolveImageBase(config.images.address, env.R2_PUBLIC_URL);
 
   <div class="mb-4 flex flex-wrap gap-2">
     <a
-      href={shopHref({ category: null })}
+      href={shopHref({ category: null, featured: false })}
+      aria-current={!selectedCategory && !query.featured ? 'page' : undefined}
       class:list={[
         'rounded-full border px-3 py-1 text-sm',
-        selectedCategory
+        selectedCategory || query.featured
           ? 'border-[var(--color-border)] bg-[var(--color-surface)]'
           : 'btn-primary border-transparent',
       ]}
@@ -226,7 +249,8 @@ const publicUrl = resolveImageBase(config.images.address, env.R2_PUBLIC_URL);
     </a>
     {filterCategories.map((category) => (
       <a
-        href={shopHref({ category: category.slug })}
+        href={shopHref({ category: category.slug, featured: false })}
+        aria-current={selectedCategory?.id === category.id ? 'page' : undefined}
         class:list={[
           'rounded-full border px-3 py-1 text-sm',
           selectedCategory?.id === category.id
@@ -234,7 +258,7 @@ const publicUrl = resolveImageBase(config.images.address, env.R2_PUBLIC_URL);
             : 'border-[var(--color-border)] bg-[var(--color-surface)]',
         ]}
       >
-        {category.parent_id === null ? '' : '↳ '}
+        {category.parent_id !== null && <span aria-hidden="true">↳ </span>}
         {pickLocalized(category.name, category.name_bn, locale)}
       </a>
     ))}
@@ -250,7 +274,7 @@ const publicUrl = resolveImageBase(config.images.address, env.R2_PUBLIC_URL);
           'rounded-full px-3 py-1',
           query.sort === option.value
             ? 'bg-[var(--color-primary)] text-[var(--color-primary-contrast)]'
-            : 'text-[var(--color-muted)] hover:text-[var(--color-primary)]',
+            : 'text-[var(--color-muted)] hover:text-[var(--color-primary-text)]',
         ]}
       >
         {option.label}

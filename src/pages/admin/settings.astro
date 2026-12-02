@@ -4,7 +4,7 @@ import AdminLayout from '../../layouts/AdminLayout.astro';
 import PresetPicker from '../../components/admin/PresetPicker.astro';
 import { resolveAdminLocale } from '../../lib/admin-locale';
 import { loadAdminSettings } from '../../lib/admin-settings';
-import { buildSettingsLabels } from '../../lib/settings-labels';
+import { buildSettingsLabels, buildSettingsMessages } from '../../lib/settings-labels';
 import { BD_GEO } from '../../lib/geo';
 import { t } from '../../lib/i18n';
 import {
@@ -20,6 +20,7 @@ if (requested === 'bn' || requested === 'en') {
   Astro.cookies.set('admin_locale', requested, {
     path: '/',
     sameSite: 'lax',
+    secure: Astro.url.protocol === 'https:',
     maxAge: 60 * 60 * 24 * 365,
   });
 }
@@ -49,6 +50,10 @@ const missingSections = SECTION_TYPES.filter(
 const sectionLabel = (type: SectionType) => t(locale, `admin.settings.sectionTypes.${type}`);
 const themeJson = JSON.stringify(config.theme).replace(/</g, '\\u003c');
 const settingsLabelsJson = JSON.stringify(buildSettingsLabels(locale)).replace(
+  /</g,
+  '\\u003c',
+);
+const settingsMessagesJson = JSON.stringify(buildSettingsMessages(locale)).replace(
   /</g,
   '\\u003c',
 );
@@ -438,6 +443,63 @@ const settingsLabelsJson = JSON.stringify(buildSettingsLabels(locale)).replace(
     </section>
 
     <section class="rounded-xl bg-white p-4 shadow-sm">
+      <h2 class="text-lg font-semibold">{t(locale, 'admin.settings.tracking')}</h2>
+      <p class="mt-1 text-sm text-slate-500">{t(locale, 'admin.settings.trackingHint')}</p>
+      <div class="mt-3 grid gap-3 sm:grid-cols-2">
+        <label class={labelClass}>
+          <span class={fieldLabel}>{t(locale, 'admin.settings.trackingPixelId')}</span>
+          <input
+            name="tracking_fb_pixel_id"
+            inputmode="numeric"
+            maxlength="32"
+            value={config.tracking.fbPixelId}
+            class={inputClass}
+          />
+        </label>
+        <label class="flex items-end gap-2 pb-2 text-sm">
+          <input id="tracking-capi" type="checkbox" checked={config.tracking.capi} />
+          <span>{t(locale, 'admin.settings.trackingCapi')}</span>
+        </label>
+      </div>
+      <p class="mt-1 text-sm text-slate-500">{t(locale, 'admin.settings.trackingCapiHint')}</p>
+      <p class="mt-1 text-sm text-slate-500">{t(locale, 'admin.settings.trackingPrivacyNote')}</p>
+    </section>
+
+    <section class="rounded-xl bg-white p-4 shadow-sm">
+      <h2 class="text-lg font-semibold">{t(locale, 'admin.settings.pages')}</h2>
+      <p class="mt-1 text-sm text-slate-500">{t(locale, 'admin.settings.pagesHint')}</p>
+      <div class="mt-3 space-y-4">
+        {(['about', 'delivery', 'returns'] as const).map((slug) => (
+          <fieldset class="rounded-lg border border-slate-200 p-3">
+            <legend class="px-1 text-sm font-medium">
+              {t(locale, `pages.${slug}.title`)}
+            </legend>
+            <div class="mt-2 grid gap-3 sm:grid-cols-2">
+              <label class={labelClass}>
+                <span class={fieldLabel}>{t(locale, 'admin.settings.pageEn')}</span>
+                <textarea
+                  name={`page_${slug}_en`}
+                  rows="4"
+                  maxlength="20000"
+                  class={inputClass}
+                >{config.pages[slug].en}</textarea>
+              </label>
+              <label class={labelClass}>
+                <span class={fieldLabel}>{t(locale, 'admin.settings.pageBn')}</span>
+                <textarea
+                  name={`page_${slug}_bn`}
+                  rows="4"
+                  maxlength="20000"
+                  class={inputClass}
+                >{config.pages[slug].bn}</textarea>
+              </label>
+            </div>
+          </fieldset>
+        ))}
+      </div>
+    </section>
+
+    <section class="rounded-xl bg-white p-4 shadow-sm">
       <h2 class="text-lg font-semibold">{t(locale, 'admin.settings.sections')}</h2>
       <p class="mt-1 text-sm text-slate-500">{t(locale, 'admin.settings.sectionsHint')}</p>
       <ul id="section-list" class="mt-3 space-y-2">
@@ -501,6 +563,7 @@ const settingsLabelsJson = JSON.stringify(buildSettingsLabels(locale)).replace(
   </div>
 
   <script type="application/json" id="settings-field-labels" set:html={settingsLabelsJson}></script>
+  <script type="application/json" id="settings-field-messages" set:html={settingsMessagesJson}></script>
 </AdminLayout>
 
 

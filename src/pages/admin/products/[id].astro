@@ -10,6 +10,7 @@ if (requested === 'bn' || requested === 'en') {
   Astro.cookies.set('admin_locale', requested, {
     path: '/',
     sameSite: 'lax',
+    secure: Astro.url.protocol === 'https:',
     maxAge: 60 * 60 * 24 * 365,
   });
 }
@@ -61,8 +62,8 @@ const { results: imageRows } = await env.DB.prepare(
   .all<{ id: number; r2_key: string; alt: string | null; sort: number }>();
 
 const { results: categories } = await env.DB.prepare(
-  'SELECT id, name FROM categories ORDER BY sort, id',
-).all<{ id: number; name: string }>();
+  'SELECT id, slug, name FROM categories ORDER BY sort, id',
+).all<{ id: number; slug: string; name: string }>();
 
 function parseJson(value: string | null): Record<string, string> {
   if (!value) return {};

@@ -5,6 +5,30 @@ import { t, type Locale } from './i18n';
  * inject the result as JSON so the client bundle does not need every
  * translation.
  */
+const SETTINGS_MESSAGE_KEYS: Record<string, string> = {
+  'Expected a site-relative path or an http(s) URL': 'admin.errors.invalid_url',
+  'An enabled wallet needs a number': 'admin.errors.wallet_number_required',
+  'Expected a 6-digit hex colour': 'admin.errors.invalid_color',
+  'Expected a CSS length such as 0.75rem': 'admin.errors.invalid_length',
+  'Zone ids must be unique': 'admin.errors.unique_zones',
+  'The fallback zone must be one of the zones': 'admin.errors.fallback_zone',
+  'Every district must map to an existing zone': 'admin.errors.district_zone',
+  'Use an https image address without a trailing slash': 'admin.errors.image_address',
+  'Expected a numeric Meta Pixel ID': 'admin.errors.pixel_id',
+  'Primary must have 4.5:1 contrast with white button text': 'admin.errors.primary_contrast',
+};
+
+/** Localized field problems; the client bundle only gets the strings in use. */
+export function buildSettingsMessages(locale: Locale): Record<string, string> {
+  const messages: Record<string, string> = {
+    __fallback: t(locale, 'admin.errors.invalid_field'),
+  };
+  for (const [message, key] of Object.entries(SETTINGS_MESSAGE_KEYS)) {
+    messages[message] = t(locale, key);
+  }
+  return messages;
+}
+
 export function buildSettingsLabels(locale: Locale): Record<string, string> {
   const label = (key: string) => t(locale, key);
 
@@ -15,6 +39,7 @@ export function buildSettingsLabels(locale: Locale): Record<string, string> {
     'tagline.bn': label('admin.settings.taglineBn'),
     logo: label('admin.settings.logoLabel'),
     theme: label('admin.settings.theme'),
+    'theme.primary': label('admin.settings.themePrimary'),
     'shipping.zone': label('admin.settings.zone'),
     'shipping.zoneId': label('admin.settings.zoneId'),
     'shipping.zoneLabelEn': label('admin.settings.zoneLabelEn'),
@@ -46,5 +71,13 @@ export function buildSettingsLabels(locale: Locale): Record<string, string> {
     'fraud.orderLimitPerPhone24h': label('admin.settings.fraudPhoneLimit'),
     'fraud.orderLimitPerIp24h': label('admin.settings.fraudIpLimit'),
     'fraud.advancePaymentForFlaggedPhones': label('admin.settings.fraudAdvance'),
+    'tracking.fbPixelId': label('admin.settings.trackingPixelId'),
+    'tracking.capi': label('admin.settings.trackingCapi'),
+    'pages.about.en': label('admin.settings.pageAboutEn'),
+    'pages.about.bn': label('admin.settings.pageAboutBn'),
+    'pages.delivery.en': label('admin.settings.pageDeliveryEn'),
+    'pages.delivery.bn': label('admin.settings.pageDeliveryBn'),
+    'pages.returns.en': label('admin.settings.pageReturnsEn'),
+    'pages.returns.bn': label('admin.settings.pageReturnsBn'),
   };
 }

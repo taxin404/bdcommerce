@@ -1,0 +1,53 @@
+---
+import { env } from 'cloudflare:workers';
+import StorefrontLayout from '../layouts/StorefrontLayout.astro';
+import MyOrders from '../components/cart/MyOrders';
+import { t } from '../lib/i18n';
+import { resolveLocale } from '../lib/locale';
+import { countRoundTrips, logQueryCount } from '../lib/query-log';
+import { loadStorefront } from '../lib/storefront';
+
+const requested = Astro.url.searchParams.get('lang');
+if (requested === 'bn' || requested === 'en') {
+  Astro.cookies.set('locale', requested, {
+    path: '/',
+    sameSite: 'lax',
+    secure: Astro.url.protocol === 'https:',
+    maxAge: 60 * 60 * 24 * 365,
+  });
+}
+
+const { value: db, count } = countRoundTrips(env.DB);
+const { config } = await loadStorefront(db);
+const locale = resolveLocale(
+  config.locale.default,
+  config.locale.available,
+  requested,
+  Astro.cookies.get('locale')?.value,
+);
+logQueryCount('orders', count());
+
+Astro.response.headers.set('Cache-Control', 'no-store');
+Astro.response.headers.set('Referrer-Policy', 'no-referrer');
+const shopName = config.name[locale] || config.name.en;
+---
+
+<StorefrontLayout
+  title={`${t(locale, 'myOrders.title')} · ${shopName}`}
+  description={t(locale, 'myOrders.text')}
+  locale={locale}
+  config={config}
+  noindex
+>
+  <div class="mx-auto max-w-2xl">
+    <h1 class="text-2xl font-semibold">{t(locale, 'myOrders.title')}</h1>
+    <p class="text-muted mt-1 text-sm">{t(locale, 'myOrders.text')}</p>
+
+    <MyOrders
+      client:load
+      locale={locale}
+      symbol={config.currency.symbol}
+      bnDigits={config.currency.bnDigits}
+    />
+  </div>
+</StorefrontLayout>

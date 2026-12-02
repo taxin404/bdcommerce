@@ -46,7 +46,7 @@ export default function OrderSummary({
                     <span class="text-muted block text-xs">{line.variant_title}</span>
                   )}
                   {!line.available && (
-                    <span class="block text-xs" style="color:#be123c">
+                    <span class="block text-xs" style="color:var(--color-danger)">
                       {t(locale, 'cart.unavailable')}
                     </span>
                   )}

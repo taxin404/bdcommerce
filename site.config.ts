@@ -48,6 +48,11 @@ const config = {
     advancePaymentForFlaggedPhones: true,
   },
   contact: { phone: '', email: '', address: { en: '', bn: '' } },
+  pages: {
+    about: { en: '', bn: '' },
+    delivery: { en: '', bn: '' },
+    returns: { en: '', bn: '' },
+  },
 } satisfies SiteConfig;
 
 export default config;

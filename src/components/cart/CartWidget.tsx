@@ -1,7 +1,8 @@
 import { useEffect, useRef, useState } from 'preact/hooks';
-import { cartCount, cartSubtotal } from '../../lib/cart';
+import { cartCount, cartSubtotal, freeShippingRemaining } from '../../lib/cart';
 import { readCart, subscribeCart } from '../../lib/cart-store';
 import { t, type Locale } from '../../lib/i18n';
+import { pickLocalized } from '../../lib/locale';
 import { formatBdt, toBanglaDigits } from '../../lib/money';
 import type { StoredCartLine } from '../../lib/cart';
 
@@ -9,9 +10,15 @@ interface Props {
   locale: Locale;
   symbol: string;
   bnDigits: boolean;
+  freeShippingOver: number | null;
 }
 
-export default function CartWidget({ locale, symbol, bnDigits }: Props) {
+export default function CartWidget({
+  locale,
+  symbol,
+  bnDigits,
+  freeShippingOver,
+}: Props) {
   const [lines, setLines] = useState<StoredCartLine[]>([]);
   const [ready, setReady] = useState(false);
   const [open, setOpen] = useState(false);
@@ -45,6 +52,8 @@ export default function CartWidget({ locale, symbol, bnDigits }: Props) {
   }, [open]);
 
   const count = cartCount(lines);
+  const subtotal = cartSubtotal(lines);
+  const freeShippingLeft = freeShippingRemaining(subtotal, freeShippingOver);
   const money = (amount: number) =>
     formatBdt(amount, { locale, symbol, bnDigits });
   const countLabel =
@@ -61,14 +70,14 @@ export default function CartWidget({ locale, symbol, bnDigits }: Props) {
       >
         <span>{t(locale, 'cart.title')}</span>
         {ready && (
-          <span
-            class="badge-accent inline-flex h-5 min-w-5 items-center justify-center rounded-full px-1 text-xs font-semibold"
-            aria-live="polite"
-          >
+          <span class="badge-accent inline-flex h-5 min-w-5 items-center justify-center rounded-full px-1 text-xs font-semibold">
             {countLabel}
           </span>
         )}
       </button>
+      <p class="sr-only" role="status" aria-live="polite">
+        {ready ? t(locale, 'cart.items', { count: countLabel }) : ''}
+      </p>
 
       {open && (
         <div
@@ -83,7 +92,9 @@ export default function CartWidget({ locale, symbol, bnDigits }: Props) {
                 {lines.slice(0, 5).map((line) => (
                   <li key={line.key} class="flex justify-between gap-3">
                     <span class="min-w-0">
-                      <span class="block truncate font-medium">{line.title}</span>
+                      <span class="block truncate font-medium">
+                        {pickLocalized(line.title, line.title_bn, locale)}
+                      </span>
                       {line.variant_title && (
                         <span class="text-muted block text-xs">{line.variant_title}</span>
                       )}
@@ -97,8 +108,17 @@ export default function CartWidget({ locale, symbol, bnDigits }: Props) {
               </ul>
               <p class="mt-3 flex items-center justify-between border-t border-[var(--color-border)] pt-2">
                 <span class="text-muted">{t(locale, 'cart.subtotal')}</span>
-                <span class="font-semibold">{money(cartSubtotal(lines))}</span>
+                <span class="font-semibold">{money(subtotal)}</span>
               </p>
+              {freeShippingLeft !== null && (
+                <p class="text-muted mt-1 text-xs">
+                  {freeShippingLeft === 0
+                    ? t(locale, 'cart.freeShippingReached')
+                    : t(locale, 'cart.freeShippingRemaining', {
+                        amount: money(freeShippingLeft),
+                      })}
+                </p>
+              )}
               <div class="mt-3 flex gap-2">
                 <a
                   href="/cart"

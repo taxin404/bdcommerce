@@ -14,6 +14,7 @@ if (requested === 'bn' || requested === 'en') {
   Astro.cookies.set('locale', requested, {
     path: '/',
     sameSite: 'lax',
+    secure: Astro.url.protocol === 'https:',
     maxAge: 60 * 60 * 24 * 365,
   });
 }
@@ -43,16 +44,14 @@ const shopName = config.name[locale] || config.name.en;
   description={t(locale, 'checkout.summary')}
   locale={locale}
   config={config}
+  noindex
 >
-  <Fragment slot="head">
-    <meta name="robots" content="noindex" />
-  </Fragment>
-
   <CheckoutForm
     client:load
     locale={locale}
     symbol={config.currency.symbol}
     bnDigits={config.currency.bnDigits}
+    currency={config.currency.code}
     geo={BD_GEO.divisions}
     turnstileSiteKey={turnstile.enabled ? turnstile.siteKey : ''}
     payments={config.payments}

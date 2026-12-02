@@ -4,6 +4,15 @@ export function toBanglaDigits(value: string | number): string {
   return String(value).replace(/[0-9]/g, (digit) => BANGLA_DIGITS[Number(digit)] ?? digit);
 }
 
+/** Plain counts (not money): Bangla digits only when the shop enables them. */
+export function formatPlainNumber(
+  value: number,
+  locale: 'bn' | 'en' = 'en',
+  bnDigits = false,
+): string {
+  return locale === 'bn' && bnDigits ? toBanglaDigits(value) : String(value);
+}
+
 function groupIndian(digits: string): string {
   if (digits.length <= 3) return digits;
 

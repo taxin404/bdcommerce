@@ -2,6 +2,7 @@ import { useState } from 'preact/hooks';
 import { MAX_LINE_QTY, MAX_CART_LINES } from '../../lib/cart';
 import { addCartLine, readCart } from '../../lib/cart-store';
 import { t, type Locale } from '../../lib/i18n';
+import { trackPixel } from '../../lib/pixel-client';
 
 interface VariantOption {
   id: number;
@@ -17,14 +18,22 @@ interface Props {
     id: number;
     slug: string;
     title: string;
+    title_bn: string | null;
     price: number;
     image: string | null;
   };
   variants: VariantOption[];
   trackStock: boolean;
+  currency: string;
 }
 
-export default function AddToCart({ locale, product, variants, trackStock }: Props) {
+export default function AddToCart({
+  locale,
+  product,
+  variants,
+  trackStock,
+  currency,
+}: Props) {
   const [qty, setQty] = useState(1);
   const [message, setMessage] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -74,6 +83,7 @@ export default function AddToCart({ locale, product, variants, trackStock }: Pro
       qty: quantity,
       slug: product.slug,
       title: product.title,
+      titleBn: product.title_bn,
       variantTitle: variant?.title ?? null,
       unitPrice: variant?.price ?? product.price,
       image: product.image,
@@ -84,6 +94,15 @@ export default function AddToCart({ locale, product, variants, trackStock }: Pro
       return;
     }
     setMessage(t(locale, 'cart.added'));
+
+    const price = variant?.price ?? product.price;
+    trackPixel('AddToCart', {
+      content_ids: [String(product.id)],
+      content_type: 'product',
+      contents: [{ id: String(product.id), quantity, item_price: price }],
+      currency,
+      value: price * quantity,
+    });
   };
 
   return (
@@ -110,7 +129,7 @@ export default function AddToCart({ locale, product, variants, trackStock }: Pro
       </div>
 
       {message && (
-        <p class="mt-3 text-sm" role="status" style="color:#047857">
+        <p class="mt-3 text-sm" role="status" style="color:var(--color-success)">
           {message}{' '}
           <a href="/cart" class="underline">
             {t(locale, 'cart.viewCart')}
@@ -118,7 +137,7 @@ export default function AddToCart({ locale, product, variants, trackStock }: Pro
         </p>
       )}
       {error && (
-        <p class="mt-3 text-sm" role="alert" style="color:#be123c">
+        <p class="mt-3 text-sm" role="alert" style="color:var(--color-danger)">
           {error}
         </p>
       )}

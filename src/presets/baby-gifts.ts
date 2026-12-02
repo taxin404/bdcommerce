@@ -19,11 +19,32 @@ export const babyGiftsPreset: BusinessPreset = {
     { slug: 'toys', name: 'Toys', name_bn: 'খেলনা', parent: 'baby-gifts', sort: 2 },
   ],
   attributeFields: [
-    { key: 'age', label: { en: 'Age', bn: 'বয়স' } },
-    { key: 'material', label: { en: 'Material', bn: 'উপকরণ' } },
-    { key: 'care', label: { en: 'Care', bn: 'যত্ন' } },
-    { key: 'size', label: { en: 'Size', bn: 'সাইজ' }, options: ['0-6m', '6-12m', '1-2y'] },
-    { key: 'colour', label: { en: 'Colour', bn: 'রঙ' } },
+    {
+      key: 'age',
+      label: { en: 'Age', bn: 'বয়স' },
+      categories: ['baby-clothing', 'toys'],
+    },
+    {
+      key: 'material',
+      label: { en: 'Material', bn: 'উপকরণ' },
+      categories: ['baby-clothing', 'toys'],
+    },
+    {
+      key: 'care',
+      label: { en: 'Care', bn: 'যত্ন' },
+      categories: ['baby-clothing'],
+    },
+    {
+      key: 'size',
+      label: { en: 'Size', bn: 'সাইজ' },
+      options: ['0-6m', '6-12m', '1-2y'],
+      categories: ['baby-clothing'],
+    },
+    {
+      key: 'colour',
+      label: { en: 'Colour', bn: 'রঙ' },
+      categories: ['baby-clothing'],
+    },
   ],
   products: [
     {

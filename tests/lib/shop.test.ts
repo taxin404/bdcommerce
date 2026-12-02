@@ -2,8 +2,10 @@ import { describe, expect, it } from 'vitest';
 import {
   decodeCursor,
   encodeCursor,
+  isShopIndexable,
   parseShopQuery,
   parseShopSort,
+  shopCanonicalPath,
 } from '../../src/lib/shop';
 
 describe('parseShopSort', () => {
@@ -51,9 +53,32 @@ describe('parseShopQuery', () => {
     expect(parseShopQuery(params)).toEqual({
       q: 'cotton',
       category: 'panjabi',
+      featured: false,
       sort: 'price-asc',
       cursor: { id: 9, price: 1250 },
     });
+  });
+
+  it('reads the featured facet', () => {
+    expect(parseShopQuery(new URLSearchParams({ featured: '1' })).featured).toBe(true);
+    expect(parseShopQuery(new URLSearchParams({ featured: '0' })).featured).toBe(false);
+  });
+
+  it('keeps category-only listings indexable but not filtered ones', () => {
+    const categoryOnly = parseShopQuery(new URLSearchParams({ category: 'panjabi' }));
+    expect(isShopIndexable(categoryOnly)).toBe(true);
+    expect(shopCanonicalPath(categoryOnly)).toBe('/shop?category=panjabi');
+
+    for (const params of [
+      new URLSearchParams({ category: 'panjabi', sort: 'price-asc' }),
+      new URLSearchParams({ category: 'panjabi', q: 'cotton' }),
+      new URLSearchParams({ category: 'panjabi', featured: '1' }),
+      new URLSearchParams({ category: 'panjabi', cursor: encodeCursor({ id: 3 }) }),
+    ]) {
+      const query = parseShopQuery(params);
+      expect(isShopIndexable(query)).toBe(false);
+      expect(shopCanonicalPath(query)).toBe('/shop');
+    }
   });
 
   it('drops unsafe category values and long queries', () => {
@@ -71,6 +96,7 @@ describe('parseShopQuery', () => {
     expect(parseShopQuery(new URLSearchParams())).toEqual({
       q: '',
       category: null,
+      featured: false,
       sort: 'new',
       cursor: null,
     });

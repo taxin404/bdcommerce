@@ -13,9 +13,10 @@ Built with Astro SSR, Hono, D1, and R2 on Cloudflare Workers. It is built for th
 way Bangladeshi shops sell: guest checkout with a phone number, cash on delivery,
 manual bKash/Nagad payments, Bangla and English, and delivery by district.
 
-**Status:** Phases 0–8A are complete (catalog, admin, checkout, orders, payments,
-coupons, courier, fraud controls, launch-critical settings). The order of the
-remaining work is in [`doc/ROADMAP.md`](doc/ROADMAP.md).
+**Status:** Phases 0–8B are complete (catalog, admin, checkout, orders, payments,
+coupons, courier, fraud controls, launch-critical settings, SEO, Facebook, static
+pages, My orders, and accessibility). The order of the remaining work is in
+[`doc/ROADMAP.md`](doc/ROADMAP.md).
 
 ## What it does today
 
@@ -34,6 +35,17 @@ remaining work is in [`doc/ROADMAP.md`](doc/ROADMAP.md).
 - **Courier (optional):** send confirmed orders to Steadfast from the admin.
 - **Resilience basics:** atomic stock handling, idempotent checkout, and a
   messenger/phone fallback if the database is unavailable.
+- **SEO and sharing:** canonical and hreflang links, noindex rules for filtered
+  shop URLs, Open Graph/Twitter cards, `sitemap.xml`, and `robots.txt`.
+- **Facebook (optional):** Meta Pixel with ViewContent, AddToCart,
+  InitiateCheckout and Purchase, plus an optional server-side Conversions API
+  that never blocks checkout.
+- **Content and customers:** editable About/Delivery/Returns pages, a "My orders"
+  page that remembers order numbers on this device, and a signed-cookie order
+  confirmation.
+- **Accessibility and themes:** WCAG AA contrast tests for every preset,
+  `color-scheme`, labelled controls, live regions, and Bangla digits in admin
+  counts.
 
 ## Before you launch a real shop
 
@@ -219,6 +231,8 @@ Worker request budget.
 - `/p/[slug]` — image gallery, variant selector, stock state, and JSON-LD Product data
 - `/cart`, `/checkout` — cart and checkout
 - `/order/[number]`, `/track` — order confirmation and tracking
+- `/orders` — "My orders" saved on this device (phone check, no login)
+- `/page/[slug]` — editable About, Delivery and Returns pages
 - `/404` — friendly not-found page
 
 Search uses the `product_fts` FTS5 table. Admin product create, update, and delete
@@ -226,6 +240,53 @@ rebuild the row for that product, and draft/archived products are removed from t
 public index. Admin → Dashboard has a "reindex search" action that rebuilds the
 whole index if it ever drifts. Category filters include the selected category plus
 its direct children. Pagination is keyset-based (cursor), never `OFFSET`.
+
+## SEO and sharing
+
+Every public page has a canonical URL, `bn`/`en`/`x-default` hreflang alternates,
+and Open Graph/Twitter tags. Meta descriptions are trimmed to 160 characters.
+Product pages add `og:type=product` and `product:price:*`; the default social image
+is the bundled 1200×630 `public/og-default.png` (an SVG logo is not a valid
+`og:image`). Any shop search, sort, `featured`, or pagination URL is
+`noindex, follow` with the clean `/shop` canonical; a single-category
+`/shop?category=…` page stays indexable. `/sitemap.xml` lists the home page, shop,
+published static pages, active categories and active products (keyset-paginated,
+capped), and `/robots.txt` blocks `/admin`, `/api`, `/cart`, `/checkout`, `/order`,
+`/orders` and `/track`. Both are served with HTTP cache headers.
+
+Product images are WebP; some social scrapers still prefer JPEG. See the launch
+backlog item about sharing previews.
+
+### Facebook Pixel and Conversions API (optional)
+
+The Meta Pixel loads only when you enter a **Pixel ID** in Admin → Settings. It
+fires `ViewContent` on product pages, `AddToCart`, `InitiateCheckout`, and
+`Purchase` once per order (a shared `event_id` and a browser guard). Automatic
+advanced matching is disabled, so the Pixel does not scrape checkout fields.
+
+The server-side **Conversions API** is optional and runs only when the
+`FB_CAPI_ACCESS_TOKEN` secret is also set and the toggle is on. It is sent with
+`waitUntil` after a new order commits, never blocks checkout, is skipped for
+fraud-rejected or idempotent orders, and hashes email, phone, name and district
+before sending. Meta receives the matching `fbp`/`fbc` cookies and the request
+IP/user-agent for matching; these are never logged or stored. Tell your customers
+this in your privacy policy and get consent where the law requires it. Leave the
+Pixel ID blank if you are unsure.
+
+### Editable static pages
+
+About, Delivery and Returns are plain-text pages edited in Admin → Settings in both
+Bangla and English (stored in `settings.pages`). They render escaped with line
+breaks preserved, never as HTML, so content cannot inject scripts. Empty pages are
+hidden from the footer and the sitemap and return 404.
+
+### My orders
+
+`/orders` remembers up to 10 order numbers placed on this device in
+`localStorage`; it never stores the phone, name or address. A customer enters the
+checkout phone number and the browser posts the numbers to
+`POST /api/orders/lookup`, which returns summaries only for matching orders. The
+page has a clear button and is `noindex`, no-store, no-referrer.
 
 ## Cart and checkout
 
@@ -246,8 +307,12 @@ with `track_stock = 0`, and products with no variants, are orderable without a
 stock check or decrement.
 
 `/order/[number]` and `/track` require the order number plus the phone number
-used at checkout. Both lookups are POST forms, so the phone never appears in
-the URL. Both pages are read-only, `no-store`, and `noindex`.
+used at checkout. After checkout the confirmation page uses a short-lived signed
+`HttpOnly` cookie scoped to `/order/<number>` (15 minutes, `SameSite=Lax`,
+`Secure` on HTTPS), so the customer lands on a normal URL, refresh works, and the
+phone never appears in the URL, history or referrer. Without a valid cookie the
+page falls back to the phone POST form, and that form is rate-limited. Both pages
+are read-only, `no-store`, `noindex` and send `Referrer-Policy: no-referrer`.
 
 If D1 is unavailable while creating an order, the API returns a structured 503
 with a prefilled Messenger/WhatsApp/tel fallback built from the shop's contact and
@@ -308,7 +373,7 @@ Siteverify 5xx/429/network outage fails open so a Cloudflare incident cannot
 take checkout down. If the widget script cannot load, the checkout page shows a
 retry button and the messenger/phone fallback.
 
-## Themes and home sections
+## Themes, accessibility and home sections
 
 Set `theme.preset` to `clean`, `bold`, `soft`, or `dark` (in `site.config.ts` or in
 Admin → Settings). The presets live as CSS-variable sets in `src/themes/`;
@@ -320,6 +385,15 @@ Supported types are `announcement`, `hero`, `categories`, `featured`, `new`,
 `banner`, `trust`, `testimonials`, and `faq`. Missing or invalid sections fall back
 to the defaults in `src/lib/sections.ts`. Links are restricted to site-relative
 paths or `http(s)` URLs.
+
+The presets are tested against WCAG AA (4.5:1) for body, muted, link, button and
+status colours, and each sets `color-scheme`. The dark preset uses its own light
+link colour so text stays readable. Text links use `--color-primary-text` while
+buttons keep the brand primary; Admin → Settings rejects a primary that is too
+light for white button text. Storefront controls have labels, category chips use
+`aria-current`, decorative characters are hidden from screen readers, the
+mini-cart and tracking results are live regions, and admin coupon counts use
+Bangla digits when the shop does.
 
 In development, `pnpm exec astro dev logs` shows the number of database queries per
 page (for example `[queries] home: 4`, `shop: 3`, `product: 4`, `checkout: 4`).
@@ -356,12 +430,31 @@ random per-install salt stored in the D1 `settings` table, so there is no separa
 | `ADMIN_PASSPHRASE` | Yes | Admin login (16+ random characters) |
 | `TURNSTILE_SITE_KEY`, `TURNSTILE_SECRET_KEY` | No | Bot protection at checkout; enforced only when both are set |
 | `STEADFAST_API_KEY`, `STEADFAST_SECRET_KEY` | No | Courier panel in the admin; hidden when not set |
+| `FB_CAPI_ACCESS_TOKEN` | No | Optional server-side Meta Purchase events; leave unset to run only the browser Pixel |
 | `R2_PUBLIC_URL` | No | Serve images straight from R2 (the Admin → Settings image address takes priority) |
 
 To add an optional secret to a deployed shop, use Worker → Settings → Variables and
 Secrets and choose the **Secret** type. Secrets survive redeploys; plain variables
 declared in `wrangler.jsonc` can be reset by a deploy. Never paste real keys into
 issues, commits, or chat.
+
+### Optional settings
+
+| Name | Where | Effect when set | Effect when unset |
+| --- | --- | --- | --- |
+| `TURNSTILE_SITE_KEY` / `TURNSTILE_SECRET_KEY` | secrets | Turnstile is enforced at checkout (only when **both** are set) | Checkout works normally, no bot check |
+| `STEADFAST_API_KEY` / `STEADFAST_SECRET_KEY` | secrets | Courier send/refresh buttons appear on the order page | Every courier button is hidden |
+| `FB_CAPI_ACCESS_TOKEN` | secret | Server-side Meta Purchase events (Conversions API) are sent from the Worker | Only the browser Pixel runs |
+| `FB_CAPI_TEST_EVENT_CODE` | secret | Server events appear in Meta's Test Events tool (testing only) | Real events only |
+| `R2_PUBLIC_URL` | variable | Images load straight from public R2 (r2.dev or a custom domain) | Images stream through the Worker `/img/*` route |
+
+**Facebook data and consent:** the Meta Pixel runs only when you enter a Pixel ID
+in Admin → Settings, and the Conversions API sends server-side `Purchase` events
+only when `FB_CAPI_ACCESS_TOKEN` is also set. When they run, order and customer
+details (email, phone, name, district) are SHA-256 hashed before they leave the
+Worker, and a shared `event_id` lets Meta de-duplicate the browser and server
+events. Tell your customers this in your privacy policy and get consent where
+your local law requires it. If you are unsure, leave the Pixel ID blank.
 
 ## Configuration
 

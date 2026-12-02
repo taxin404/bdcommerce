@@ -17,6 +17,7 @@ if (requested === 'bn' || requested === 'en') {
   Astro.cookies.set('locale', requested, {
     path: '/',
     sameSite: 'lax',
+    secure: Astro.url.protocol === 'https:',
     maxAge: 60 * 60 * 24 * 365,
   });
 }
@@ -75,6 +76,7 @@ if (!unavailable && Astro.request.method === 'POST') {
 
 logQueryCount('track', count());
 Astro.response.headers.set('Cache-Control', 'no-store');
+Astro.response.headers.set('Referrer-Policy', 'no-referrer');
 const shopName = config.name[locale] || config.name.en;
 const qtyLabel = (qty: number) =>
   config.currency.bnDigits ? toBanglaDigits(qty) : String(qty);
@@ -100,9 +102,9 @@ const statusKeys: Record<string, string> = {
   description={t(locale, 'track.text')}
   locale={locale}
   config={config}
+  noindex
 >
   <Fragment slot="head">
-    <meta name="robots" content="noindex" />
     <meta name="referrer" content="no-referrer" />
   </Fragment>
 
@@ -151,13 +153,13 @@ const statusKeys: Record<string, string> = {
     </form>
 
     {rateLimited && (
-      <p class="mt-4 text-sm" role="alert" style="color:#be123c">
+      <p class="mt-4 text-sm" role="alert" style="color:var(--color-danger)">
         {t(locale, 'track.rateLimited')}
       </p>
     )}
 
     {submitted && !result && !rateLimited && (
-      <p class="mt-4 text-sm" role="alert" style="color:#be123c">
+      <p class="mt-4 text-sm" role="alert" style="color:var(--color-danger)">
         {t(locale, 'track.notFound')}
       </p>
     )}

@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'preact/hooks';
+import { useEffect, useRef, useState } from 'preact/hooks';
 import {
   cartSignature,
   type CartLineInput,
@@ -20,7 +20,9 @@ import { buildManualFallback } from '../../lib/fallback';
 import type { GeoDivision } from '../../lib/geo';
 import { t, type Locale } from '../../lib/i18n';
 import { formatBdt } from '../../lib/money';
+import { saveOrder } from '../../lib/order-history';
 import { isValidPhone, normalizePhone } from '../../lib/phone';
+import { trackPixel } from '../../lib/pixel-client';
 import type { PricedCart } from '../../lib/pricing';
 import CheckoutFallback, { type FallbackLinks } from './CheckoutFallback';
 import CheckoutFields, { type CheckoutFormValues } from './CheckoutFields';
@@ -32,6 +34,7 @@ interface Props {
   locale: Locale;
   symbol: string;
   bnDigits: boolean;
+  currency: string;
   geo: GeoDivision[];
   turnstileSiteKey: string;
   payments: SiteConfig['payments'];
@@ -70,6 +73,7 @@ export default function CheckoutForm({
   locale,
   symbol,
   bnDigits,
+  currency,
   geo,
   turnstileSiteKey,
   payments,
@@ -197,6 +201,25 @@ export default function CheckoutForm({
     (district) => district.name === districtName,
   );
   const hasUnavailable = Boolean(priced && !priced.all_available);
+
+  const initiateFired = useRef(false);
+  useEffect(() => {
+    if (initiateFired.current || !formVisible || !priced || lines.length === 0) return;
+    const available = priced.lines.filter((line) => line.available);
+    initiateFired.current = true;
+    trackPixel('InitiateCheckout', {
+      content_ids: available.map((line) => String(line.product_id)),
+      content_type: 'product',
+      contents: available.map((line) => ({
+        id: String(line.product_id),
+        quantity: line.qty,
+        item_price: line.unit_price,
+      })),
+      currency,
+      num_items: available.reduce((total, line) => total + line.qty, 0),
+      value: priced.subtotal,
+    });
+  }, [formVisible, priced, lines.length, currency]);
 
   const money = (amount: number) => formatBdt(amount, { locale, symbol, bnDigits });
   const totalAmount = priced
@@ -403,19 +426,10 @@ export default function CheckoutForm({
         try {
           clearCheckoutKey(window.sessionStorage);
         } catch {
-          // Ignore storage failures; the confirmation form is what matters.
+          // Storage can be disabled; the signed order cookie still works.
         }
-        const confirmation = document.createElement('form');
-        confirmation.method = 'post';
-        confirmation.action = `/order/${encodeURIComponent(payload.data.number)}`;
-        const phoneInput = document.createElement('input');
-        phoneInput.type = 'hidden';
-        phoneInput.name = 'phone';
-        phoneInput.value = phone;
-        confirmation.appendChild(phoneInput);
-        confirmation.style.display = 'none';
-        document.body.appendChild(confirmation);
-        confirmation.submit();
+        saveOrder(payload.data.number);
+        window.location.assign(`/order/${encodeURIComponent(payload.data.number)}`);
         return;
       }
 
@@ -598,7 +612,7 @@ export default function CheckoutForm({
               </div>
             )}
             {couponError && (
-              <p class="mt-2 text-sm" role="alert" style="color:#be123c">
+              <p class="mt-2 text-sm" role="alert" style="color:var(--color-danger)">
                 {couponError}
               </p>
             )}
@@ -606,12 +620,12 @@ export default function CheckoutForm({
           )}
 
           {priceError && (
-            <p class="text-sm" role="alert" style="color:#be123c">
+            <p class="text-sm" role="alert" style="color:var(--color-danger)">
               {priceError}
             </p>
           )}
           {error && (
-            <p class="text-sm" role="alert" style="color:#be123c">
+            <p class="text-sm" role="alert" style="color:var(--color-danger)">
               {error}
             </p>
           )}

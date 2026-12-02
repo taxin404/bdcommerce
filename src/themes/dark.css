@@ -6,5 +6,10 @@
   --color-border: #243044;
   --color-primary-contrast: #ffffff;
   --color-accent-contrast: #111827;
+  --color-primary-text: #5eead4;
+  --color-success: #34d399;
+  --color-warning: #fbbf24;
+  --color-danger: #fb7185;
   --shadow-card: 0 1px 2px rgb(0 0 0 / 0.4), 0 8px 24px rgb(0 0 0 / 0.25);
+  color-scheme: dark;
 }

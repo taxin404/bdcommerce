@@ -2,9 +2,14 @@
   --color-bg: #fdf6f0;
   --color-surface: #fffaf6;
   --color-text: #3f3a36;
-  --color-muted: #8a7f76;
+  --color-muted: #6f655c;
   --color-border: #f0e2d8;
   --color-primary-contrast: #ffffff;
   --color-accent-contrast: #3f3a36;
+  --color-primary-text: var(--color-primary);
+  --color-success: #047857;
+  --color-warning: #b45309;
+  --color-danger: #be123c;
   --shadow-card: 0 6px 20px rgb(120 90 70 / 0.08);
+  color-scheme: light;
 }

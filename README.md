@@ -58,7 +58,7 @@ The template is not "finished" until this checklist is done (details in
 
 1. **Fork** this repository on GitHub.
 2. In Cloudflare, open **Workers & Pages → Create → Import a repository** and choose your fork.
-3. Set the **Worker name** to `bdcommerce`. It must match `name` in `wrangler.jsonc`; a different name fails the build.
+3. Set the **Worker name** to `bdcommerce` to match `name` in `wrangler.jsonc`. On Wrangler v3+ Workers Builds overrides a mismatch with the dashboard name via `WRANGLER_CI_OVERRIDE_NAME` and may open a PR to align the config; matching avoids that.
 4. Set the **Build command** to `pnpm run build`.
 5. Set the **Deploy command** to `pnpm run deploy`. This runs `scripts/deploy.mjs`, which handles the first deploy safely.
 6. Deploy. On the first run the database does not exist yet, so the script runs `wrangler deploy` first (auto-provisioning D1 and R2 from the ID-free bindings) and then applies the migrations. Later deploys apply migrations first, then deploy the Worker.
@@ -84,7 +84,7 @@ GitHub Sync fork is the update path for forks; there is no linked upstream remot
 
 | Problem | Fix |
 | --- | --- |
-| Build fails with a Worker name mismatch | The Worker name in Cloudflare must be exactly `bdcommerce`, matching `name` in `wrangler.jsonc`. Rename the Worker (or change the name in both places) and redeploy. |
+| Worker name mismatch | The dashboard Worker name should match `name` in `wrangler.jsonc`. The documented error is `The name in your Wrangler configuration file (<Worker name>) must match the name of your Worker` ([docs](https://developers.cloudflare.com/workers/ci-cd/builds/troubleshoot/#workers-name-requirement)). On Wrangler v3+ Workers Builds overrides the config name with `WRANGLER_CI_OVERRIDE_NAME` (the dashboard name) and may open a PR to align it; name both `bdcommerce` to avoid this. |
 | First deploy skips or fails at the database step | Set the Deploy command to `pnpm run deploy`. It checks for the D1 database, deploys first when it is missing, then applies migrations. |
 | Admin login says it is not configured | Add the runtime secret `ADMIN_PASSPHRASE` under Worker → Settings → Variables and Secrets (not Build variables), then reload `/admin`. |
 | First-deploy migration failure | Read the Workers Builds log. Fix the cause and retry the build; the deploy script is safe to rerun. Newer migrations must stay additive so the previous code keeps working while migrations run. |

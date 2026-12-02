@@ -3,8 +3,8 @@ import { env } from 'cloudflare:workers';
 import { validateAdminPassphrase } from './lib/admin-passphrase';
 import { ADMIN_COOKIE_NAME, verifySessionCookie } from './lib/auth';
 import {
-  checkCoreSchema,
   databaseNotReadyResponse,
+  getSchemaStatus,
   shouldCheckCoreSchema,
 } from './lib/db-setup-guard';
 
@@ -22,7 +22,7 @@ export const onRequest = defineMiddleware(async (context, next) => {
   // API and image routes have their own JSON/binary responses. Every page,
   // public or admin, gets the friendly setup page while the schema is missing.
   if (shouldCheckCoreSchema(pathname)) {
-    const schema = await checkCoreSchema(env.DB);
+    const schema = await getSchemaStatus(env.DB);
     if (!schema.ready) {
       return databaseNotReadyResponse();
     }

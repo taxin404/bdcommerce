@@ -17,6 +17,9 @@ import { fileURLToPath } from 'node:url';
 const REPO_ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const WRANGLER_BIN = process.platform === 'win32' ? 'wrangler.cmd' : 'wrangler';
 
+// Wrangler 4.x follows the D1 API pagination internally (listDatabases loops
+// with per_page/page until a short page) and prints the full array, not just
+// the first page. See the official D1 list API (page/per_page/result_info).
 export const LIST_COMMAND = ['d1', 'list', '--json'];
 export const MIGRATE_COMMAND = ['d1', 'migrations', 'apply', 'DB', '--remote'];
 export const DEPLOY_COMMAND = ['deploy'];

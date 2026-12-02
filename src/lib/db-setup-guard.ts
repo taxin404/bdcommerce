@@ -56,6 +56,26 @@ export async function checkCoreSchema(db: D1Database): Promise<DatabaseSchemaSta
   return { ready: missing.length === 0, missing };
 }
 
+// Per-isolate cache. A successful check is cached so normal page requests do
+// not pay the sqlite_master scan. A failed check is deliberately not cached:
+// the next request re-checks, so the site recovers as soon as migrations run.
+let schemaReady = false;
+
+export function resetSchemaCacheForTests(): void {
+  schemaReady = false;
+}
+
+export async function getSchemaStatus(db: D1Database): Promise<DatabaseSchemaStatus> {
+  if (schemaReady) return { ready: true, missing: [] };
+
+  const status = await checkCoreSchema(db);
+  if (import.meta.env?.DEV && import.meta.env?.MODE === 'development') {
+    console.info('[queries] schema-guard: 1');
+  }
+  if (status.ready) schemaReady = true;
+  return status;
+}
+
 const PAGE = `<!doctype html>
 <html lang="bn">
   <head>

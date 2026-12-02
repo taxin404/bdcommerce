@@ -1,15 +1,19 @@
 import { DatabaseSync } from 'node:sqlite';
-import { describe, expect, it } from 'vitest';
+import { beforeEach, describe, expect, it } from 'vitest';
 import {
   CORE_TABLES,
   checkCoreSchema,
   databaseNotReadyPage,
   databaseNotReadyResponse,
+  getSchemaStatus,
+  resetSchemaCacheForTests,
   shouldCheckCoreSchema,
 } from '../../src/lib/db-setup-guard';
-import { TestD1, createTestDb } from '../helpers/d1-sqlite';
+import { countRoundTrips } from '../../src/lib/query-log';
+import { TestD1, applyMigrations, createTestDb } from '../helpers/d1-sqlite';
 
 describe('database setup guard', () => {
+  beforeEach(() => resetSchemaCacheForTests());
   it('reports every core table missing on an empty local database', async () => {
     const sqlite = new DatabaseSync(':memory:');
     const adapter = new TestD1(sqlite);
@@ -32,6 +36,36 @@ describe('database setup guard', () => {
     expect(status.ready).toBe(true);
     expect(status.missing).toEqual([]);
     env.close();
+  });
+
+  it('checks once per isolate after the schema is ready', async () => {
+    const env = createTestDb();
+    const { value: db, count } = countRoundTrips(env.db);
+
+    expect((await getSchemaStatus(db)).ready).toBe(true);
+    expect((await getSchemaStatus(db)).ready).toBe(true);
+    expect((await getSchemaStatus(db)).ready).toBe(true);
+
+    expect(count()).toBe(1);
+    env.close();
+  });
+
+  it('re-checks after a failure until migrations make the schema ready', async () => {
+    const sqlite = new DatabaseSync(':memory:');
+    const adapter = new TestD1(sqlite);
+    const { value: db, count } = countRoundTrips(adapter as unknown as D1Database);
+
+    expect((await getSchemaStatus(db)).ready).toBe(false);
+    expect((await getSchemaStatus(db)).ready).toBe(false);
+    expect(count()).toBe(2);
+
+    applyMigrations(sqlite);
+    expect((await getSchemaStatus(db)).ready).toBe(true);
+    expect(count()).toBe(3);
+
+    expect((await getSchemaStatus(db)).ready).toBe(true);
+    expect(count()).toBe(3);
+    sqlite.close();
   });
 
   it('renders the exact fix in Bangla and English without raw details', () => {

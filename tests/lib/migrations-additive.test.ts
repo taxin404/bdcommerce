@@ -14,6 +14,18 @@ import { describe, expect, it } from 'vitest';
 const FTS_REBUILD_FILE = '0005_product_fts_admin.sql';
 const KNOWN_FTS_DROP = 'DROP TABLE product_fts';
 
+/**
+ * Owner-approved exceptions, keyed by migration filename. Each entry lists the
+ * exact destructive statement(s) that migration may contain.
+ *
+ * Adding an entry requires explicit owner approval and a documented plan in
+ * doc/DECISIONS.md. Do not add a payment_method/orders table rebuild here
+ * without that approval; it is not approved yet.
+ */
+const APPROVED_SCHEMA_EXCEPTIONS: Record<string, string[]> = {
+  [FTS_REBUILD_FILE]: [KNOWN_FTS_DROP],
+};
+
 function sqlWithoutComments(sql: string): string {
   return sql.replace(/--[^\n]*/g, '');
 }
@@ -34,13 +46,12 @@ describe('migrations are additive and compatible with the previous code', () => 
     const drops = sql.match(/\bDROP\s+(?:TABLE|VIEW|INDEX|TRIGGER)\b[^;]*/gi) ?? [];
     const alterDrops = sql.match(/\bALTER\s+TABLE\b[^;]*\bDROP\b[^;]*/gi) ?? [];
 
+    const approvedDrops = APPROVED_SCHEMA_EXCEPTIONS[file] ?? [];
+
     expect(renames, `${file} renames a schema object`).toEqual([]);
     expect(alterDrops, `${file} drops a column`).toEqual([]);
-
-    if (file === FTS_REBUILD_FILE) {
-      expect(drops, `${file} should only drop the derived FTS table`).toEqual([KNOWN_FTS_DROP]);
-    } else {
-      expect(drops, `${file} drops a schema object`).toEqual([]);
-    }
+    expect(drops, `${file} drops a schema object without an approved exception`).toEqual(
+      approvedDrops,
+    );
   });
 });

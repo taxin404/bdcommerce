@@ -121,6 +121,24 @@ describe('scripts/deploy.mjs', () => {
     ]);
   });
 
+  it('finds the database when it is late in a long list', () => {
+    const many = Array.from({ length: 30 }, (_, index) => ({
+      uuid: `uuid-${index}`,
+      name: `db-${index}`,
+    }));
+    many[27] = { uuid: 'target', name: 'bdcommerce-db' };
+
+    const { run, calls } = stubRun([
+      { status: 0, stdout: JSON.stringify(many) },
+      { status: 0 },
+      { status: 0 },
+    ]);
+
+    runDeploy({ run, databaseName: 'bdcommerce-db', log: () => {} });
+
+    expect(calls.map((call) => call.args)).toEqual([LIST_COMMAND, MIGRATE_COMMAND, DEPLOY_COMMAND]);
+  });
+
   it('rejects a non-array database list', () => {
     expect(() => parseDatabaseList('{}')).toThrow(/unexpected shape/);
   });

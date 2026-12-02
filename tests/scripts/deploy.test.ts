@@ -3,8 +3,12 @@ import {
   DEPLOY_COMMAND,
   LIST_COMMAND,
   MIGRATE_COMMAND,
+  parseArgs,
   parseDatabaseList,
+  readDatabaseName,
+  resolveWranglerBinary,
   runDeploy,
+  withConfig,
 } from '../../scripts/deploy.mjs';
 
 interface StubResponse {
@@ -27,6 +31,60 @@ function stubRun(responses: StubResponse[]) {
 
 const LIST_WITH_DB = JSON.stringify([{ uuid: 'not-used', name: 'bdcommerce-db' }]);
 const LIST_WITHOUT_DB = JSON.stringify([{ uuid: 'not-used', name: 'another-db' }]);
+
+describe('scripts/deploy.mjs arguments', () => {
+  it('parses --config with a space or equals sign', () => {
+    expect(parseArgs(['--config', 'wrangler.ci.jsonc'])).toEqual({
+      configPath: 'wrangler.ci.jsonc',
+    });
+    expect(parseArgs(['--config=wrangler.ci.jsonc'])).toEqual({
+      configPath: 'wrangler.ci.jsonc',
+    });
+    expect(parseArgs([])).toEqual({ configPath: undefined });
+  });
+
+  it('rejects a missing config path and unknown arguments', () => {
+    expect(() => parseArgs(['--config'])).toThrow(/requires a file path/);
+    expect(() => parseArgs(['--config', '--json'])).toThrow(/requires a file path/);
+    expect(() => parseArgs(['--config='])).toThrow(/requires a file path/);
+    expect(() => parseArgs(['--dry-run'])).toThrow(/Unknown argument/);
+  });
+
+  it('appends --config to every Wrangler command', () => {
+    const { run, calls } = stubRun([
+      { status: 0, stdout: JSON.stringify([{ name: 'bdcommerce-ci-test-db' }]) },
+      { status: 0 },
+      { status: 0 },
+    ]);
+
+    runDeploy({
+      run,
+      configPath: 'wrangler.ci.jsonc',
+      databaseName: 'bdcommerce-ci-test-db',
+      log: () => {},
+    });
+
+    expect(calls.map((call) => call.args)).toEqual([
+      [...LIST_COMMAND, '--config', 'wrangler.ci.jsonc'],
+      [...MIGRATE_COMMAND, '--config', 'wrangler.ci.jsonc'],
+      [...DEPLOY_COMMAND, '--config', 'wrangler.ci.jsonc'],
+    ]);
+    expect(withConfig(LIST_COMMAND, undefined)).toEqual(LIST_COMMAND);
+  });
+
+  it('reads database_name from the selected config', () => {
+    expect(readDatabaseName('wrangler.jsonc')).toBe('bdcommerce-db');
+  });
+
+  it('uses the project-local Wrangler binary when it exists', () => {
+    expect(
+      resolveWranglerBinary({ localWrangler: '/repo/node_modules/.bin/wrangler', exists: () => true }),
+    ).toBe('/repo/node_modules/.bin/wrangler');
+    expect(
+      resolveWranglerBinary({ localWrangler: '/repo/node_modules/.bin/wrangler', exists: () => false }),
+    ).toBe('wrangler');
+  });
+});
 
 describe('scripts/deploy.mjs', () => {
   it('applies migrations before deploy when the database exists', () => {

@@ -10,6 +10,7 @@ worker-configuration.d.ts
 
 # local Cloudflare state
 .wrangler/
+wrangler.ci.jsonc
 
 # environment and secrets
 .env

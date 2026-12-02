@@ -469,6 +469,7 @@
       "addSectionButton": "Add",
       "save": "Save settings",
       "saved": "Settings saved.",
+      "cacheHint": "The storefront cache is refreshed on this server immediately. Other edge locations show the previous page for up to 2 minutes.",
       "saveFailed": "Could not save the settings.",
       "sectionTypes": {
         "announcement": "Announcement",

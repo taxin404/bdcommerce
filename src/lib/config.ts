@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import defaultConfig from '../../site.config';
+import { d1Identity } from './db-identity';
 
 export const localizedTextSchema = z.object({
   en: z.string(),
@@ -376,16 +377,17 @@ interface ConfigCacheEntry {
 // A parsed config is a pure function of the settings rows. Caching it per
 // isolate removes the Zod merge from every request; an admin settings write
 // invalidates the entry in the isolate that handled the write.
-const configCache = new WeakMap<D1Database, ConfigCacheEntry>();
+const configCache = new WeakMap<object, ConfigCacheEntry>();
 
 export function getCachedConfig(
   db: D1Database,
   now: number = Date.now(),
 ): SiteConfig | null {
-  const entry = configCache.get(db);
+  const key = d1Identity(db);
+  const entry = configCache.get(key);
   if (!entry) return null;
   if (now - entry.cachedAt > CONFIG_CACHE_TTL_MS) {
-    configCache.delete(db);
+    configCache.delete(key);
     return null;
   }
   return entry.config;
@@ -396,11 +398,11 @@ export function cacheConfig(
   config: SiteConfig,
   now: number = Date.now(),
 ): void {
-  configCache.set(db, { config, cachedAt: now });
+  configCache.set(d1Identity(db), { config, cachedAt: now });
 }
 
 export function invalidateConfigCache(db: D1Database): void {
-  configCache.delete(db);
+  configCache.delete(d1Identity(db));
 }
 
 export async function loadConfigRows(db: D1Database): Promise<SettingsRow[]> {

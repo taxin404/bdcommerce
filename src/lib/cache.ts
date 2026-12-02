@@ -57,6 +57,7 @@ interface MemoryEntry {
   headers: [string, string][];
   body: ArrayBuffer;
   storedAt: number;
+  generation: number;
 }
 
 const memory = new Map<string, MemoryEntry>();
@@ -84,9 +85,34 @@ export function resolveCacheLanguage(
   return 'default';
 }
 
+const SHOP_QUERY_KEYS = new Set(['q', 'category', 'sort', 'featured', 'cursor']);
+const SHOP_SORTS = new Set(['new', 'price-asc', 'price-desc']);
+
+/**
+ * Shop filters are cached; tracking/click-id params and unknown params are
+ * normalized away so an ad click or a bot cannot create unbounded cache keys.
+ * Home/product/static pages ignore the query string entirely.
+ */
 function normalizedQuery(url: URL): string {
   const params = [...url.searchParams.entries()]
-    .filter(([key]) => key !== 'lang')
+    .filter(([key]) => key !== 'lang' && url.pathname === '/shop' && SHOP_QUERY_KEYS.has(key))
+    .map(([key, value]): [string, string] | null => {
+      if (key === 'q') {
+        const query = value.slice(0, 100);
+        return query ? [key, query] : null;
+      }
+      if (key === 'category') {
+        const category = value.trim().toLowerCase().slice(0, 80);
+        return category ? [key, category] : null;
+      }
+      if (key === 'sort') {
+        return SHOP_SORTS.has(value) && value !== 'new' ? [key, value] : null;
+      }
+      if (key === 'featured') return value === '1' ? [key, '1'] : null;
+      if (key === 'cursor') return value.length <= 200 ? [key, value] : null;
+      return null;
+    })
+    .filter((entry): entry is [string, string] => entry !== null)
     .sort(([firstKey, firstValue], [secondKey, secondValue]) => {
       const keyOrder = firstKey.localeCompare(secondKey);
       return keyOrder !== 0 ? keyOrder : firstValue.localeCompare(secondValue);
@@ -104,19 +130,30 @@ export function getPageCacheGeneration(): number {
 export function buildCacheKey(input: {
   url: string;
   cookieHeader?: string | null;
-  cacheGeneration?: number;
 }): string {
   const url = new URL(input.url);
   const language = resolveCacheLanguage(url, input.cookieHeader);
   const query = normalizedQuery(url);
-  const version = input.cacheGeneration ?? generation;
-  return `${url.origin}${url.pathname}${query ? `?${query}` : ''}#lang=${language}&v=${version}`;
+
+  // Do not put language in a URL fragment: the Cache API stores keys as
+  // Requests and fragments are not part of a Request URL, so every language
+  // would collide on a custom domain. A synthetic path namespace is stable
+  // and cannot collide with a real storefront path. The purge generation is a
+  // response header, not a key segment, so old entries are overwritten instead
+  // of accumulating as unreachable objects in every colo.
+  return `${url.origin}/.bd-cache/${language}${url.pathname}${query ? `?${query}` : ''}`;
 }
 
 export function isCacheableRequest(request: Request, pathname: string): boolean {
   if (request.method !== 'GET') return false;
   if (!isCacheablePath(pathname)) return false;
   if (request.headers.has('authorization') || request.headers.has('range')) return false;
+
+  // `?lang=` sets the locale cookie on the response. Astro applies that cookie
+  // after middleware, so the response is not visibly `Set-Cookie` yet; skip
+  // these requests instead of caching a response that must also set a cookie.
+  const lang = new URL(request.url).searchParams.get('lang');
+  if (lang === 'bn' || lang === 'en') return false;
 
   const cookieHeader = request.headers.get('cookie');
   if (parseCookieHeader(cookieHeader, ADMIN_COOKIE_NAME)) return false;
@@ -209,6 +246,10 @@ function writeMemory(key: string, entry: MemoryEntry): void {
 function readMemory(key: string, now: number): { entry: MemoryEntry; state: CacheState } | null {
   const entry = memory.get(key);
   if (!entry) return null;
+  if (entry.generation !== generation) {
+    deleteMemory(key);
+    return null;
+  }
 
   const state = stateForAge((now - entry.storedAt) / 1000);
   if (!state) {
@@ -241,6 +282,7 @@ async function readCacheApi(
     headers,
     body,
     storedAt,
+    generation,
   };
   writeMemory(key, entry);
   return { entry, state };
@@ -289,10 +331,10 @@ export async function storeCachedPage(input: {
   if (!isCacheableResponse(input.response)) return false;
 
   const now = input.now ?? Date.now();
+  const cacheGeneration = input.cacheGeneration ?? generation;
   const key = buildCacheKey({
     url: input.request.url,
     cookieHeader: input.request.headers.get('cookie'),
-    cacheGeneration: input.cacheGeneration,
   });
   const body = await input.response.clone().arrayBuffer();
   const headers = new Headers(input.response.headers);
@@ -305,6 +347,7 @@ export async function storeCachedPage(input: {
     headers: headerPairs(headers),
     body,
     storedAt: now,
+    generation: cacheGeneration,
   };
   writeMemory(key, entry);
 
@@ -347,7 +390,6 @@ export async function refreshCachedPage(input: {
   const key = buildCacheKey({
     url: input.request.url,
     cookieHeader: input.request.headers.get('cookie'),
-    cacheGeneration,
   });
 
   // A request that arrives after the background refresh finished must not
@@ -369,8 +411,10 @@ export async function refreshCachedPage(input: {
       now: input.now,
       cacheGeneration,
     });
-  } catch {
+  } catch (error) {
     // A failed refresh keeps the stale entry until its stale window expires.
+    // Propagate so the middleware can open the D1 breaker on a real outage.
+    throw error;
   } finally {
     endRefresh(key);
   }
@@ -381,13 +425,14 @@ export async function refreshCachedPage(input: {
  * API entry written by this isolate unreachable immediately. Exact Cache API
  * deletes are capped because the free plan allows 50 Cache API calls per
  * request; other isolates and old objects expire by the fresh/stale window.
+ * The generation lives in a response header, so an old entry is overwritten
+ * on the next store instead of becoming an unreachable Cache API object.
  */
 export async function purgePageCache(input: {
   origin?: string;
   paths?: readonly string[];
   cache?: CacheLike | null;
 } = {}): Promise<void> {
-  const previousGeneration = generation;
   generation += 1;
   memory.clear();
   memoryBytes = 0;
@@ -402,7 +447,6 @@ export async function purgePageCache(input: {
         buildCacheKey({
           url: url.toString(),
           cookieHeader: language === 'default' ? null : `locale=${language}`,
-          cacheGeneration: previousGeneration,
         }),
       );
     }
@@ -418,9 +462,9 @@ export function withCacheState(response: Response, state: 'HIT' | 'STALE' | 'MIS
     headers: response.headers,
   });
   copy.headers.set(CACHE_STATUS_HEADER, state);
-  if (state !== 'MISS') {
-    copy.headers.set('Cache-Control', 'private, max-age=0, must-revalidate');
-  }
+  // Browsers must revalidate every storefront page, including a MISS, so an
+  // admin edit is not hidden behind a heuristic browser cache.
+  copy.headers.set('Cache-Control', 'private, max-age=0, must-revalidate');
   return copy;
 }
 

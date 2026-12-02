@@ -14,7 +14,7 @@ function xmlResponse(xml: string): Response {
 
 export const GET: APIRoute = async ({ url }) => {
   // Caching is left to the edge/browser via Cache-Control, so an admin edit is
-  // visible as soon as the cache entry expires (Phase 9 adds explicit purges).
+  // visible as soon as the cache entry expires; an explicit sitemap purge is deferred (BACKLOG).
   const { config } = await loadStorefront(env.DB);
   const entries = await buildSitemapEntries(env.DB, config, url.origin);
   return xmlResponse(buildSitemapXml(entries));

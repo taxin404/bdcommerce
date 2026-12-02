@@ -1,7 +1,7 @@
 ---
 import { env } from 'cloudflare:workers';
 import StorefrontLayout from '../layouts/StorefrontLayout.astro';
-import { loadConfig, loadConfigFromRows } from '../lib/config';
+import { loadConfig } from '../lib/config';
 import { formatDhakaDateTime } from '../lib/datetime';
 import { t } from '../lib/i18n';
 import { resolveLocale } from '../lib/locale';
@@ -23,14 +23,9 @@ if (requested === 'bn' || requested === 'en') {
 }
 
 const { value: db, count } = countRoundTrips(env.DB);
-let config;
+// Let a D1 failure propagate so the middleware can serve the ordering fallback.
+const config = await loadConfig(db);
 let unavailable = false;
-try {
-  config = await loadConfig(db);
-} catch {
-  config = loadConfigFromRows([]);
-  unavailable = true;
-}
 const locale = resolveLocale(
   config.locale.default,
   config.locale.available,

@@ -6,7 +6,7 @@ import { BD_GEO } from '../lib/geo';
 import { t } from '../lib/i18n';
 import { resolveLocale } from '../lib/locale';
 import { countRoundTrips, logQueryCount } from '../lib/query-log';
-import { loadConfig, loadConfigFromRows } from '../lib/config';
+import { loadConfig } from '../lib/config';
 import { readTurnstileConfig } from '../lib/turnstile';
 
 const requested = Astro.url.searchParams.get('lang');
@@ -20,12 +20,9 @@ if (requested === 'bn' || requested === 'en') {
 }
 
 const { value: db, count } = countRoundTrips(env.DB);
-let config;
-try {
-  config = await loadConfig(db);
-} catch {
-  config = loadConfigFromRows([]);
-}
+// Let a D1 failure propagate so the middleware can serve the snapshot-based
+// ordering fallback instead of a default config with no contact links.
+const config = await loadConfig(db);
 const locale = resolveLocale(
   config.locale.default,
   config.locale.available,

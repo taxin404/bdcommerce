@@ -1,7 +1,9 @@
 # Roadmap
 
-Current order of work after Phase 8B. Where this file and doc/PLAN.md disagree about the order or scope of the remaining Phases 8P-10, this file wins.
+Current order of work after Phase 8B: **Phase 9 first**, then the optional 8P and 8C, then Phase 10. Where this file and doc/PLAN.md disagree about the order or scope of the remaining Phases 8P-10, this file wins.
 Read it together with doc/BACKLOG.md and doc/DECISIONS.md at the start of every session. Do one item per session.
+
+**Why Phase 9 moved ahead of 8P/8C:** the page cache and snapshot directly reduce free-tier D1 reads and Worker CPU, and the degraded mode protects checkout/browsing during a D1 incident. 8P (UddoktaPay) and 8C (customer accounts) are optional features that add surface area; they should be built on a resilient, measured storefront rather than before it. Phase 10 (load test/packaging) also depends on the Phase 9 cache and CPU baseline.
 
 ## Done
 Phases 0-8B and fork-and-connect are merged:
@@ -51,6 +53,17 @@ Delivered: canonical/hreflang/OG/Twitter, noindex rules, 160-char meta descripti
 - Order confirmation without the "resubmit form" warning.
 - Wire preset attribute labels into the admin product editor.
 
+### 9. Caching and resilience — DONE (branch `phase-9`, awaiting review/merge)
+- Language-aware anonymous page cache for `/`, `/shop`, `/p/<slug>`, and `/page/<slug>`: 60 s fresh + 2 min stale, never admin/API/cart/checkout/order/`Set-Cookie`/non-200. Cache API on a custom domain, in-isolate memory on `*.workers.dev`/localhost.
+- Parsed config and home sections cached per isolate for 30 s; admin settings/setup writes invalidate immediately. CPU microbenchmark: uncached parse p50 0.142 ms / p95 0.390 ms vs cached p50 0.0003 ms / p95 0.0004 ms (local parse only; D1 latency is separate).
+- Public-only R2 snapshot (2,000 products / 3 MB / 500 categories) written with `waitUntil` after every successful admin save. Random per-install key in `settings.snapshot_id`; rediscovered by prefix listing when D1 is down.
+- 30 s per-isolate D1 circuit breaker; degraded home/shop/product/static pages from the snapshot, in-memory title search, ordering-paused fallback for cart/checkout/order/track, admin database-unavailable notice, `503 db_unavailable` APIs. Development-only `SIMULATE_D1_FAILURE=1`.
+- Fail-soft audit: CAPI/courier/Turnstile timeouts preserved; Turnstile capped at 3 s and fails open; R2 image/snapshot/upload/delete calls capped at 5 s; courier timeout now covers the response body.
+- Admin order phone filter moved from the GET URL to a POST + HttpOnly `admin_order_phone` cookie (`Secure` on https, `SameSite=Strict`, `Path=/admin`, `Max-Age=600`).
+- Sitemap categories are limited to active categories that have an active product (directly or through an active child); orphaned children of inactive parents are not advertised.
+- FTS delete+insert is one atomic batch; a failed write keeps the previous index row.
+- Handler-level no-GET-writes test added. Query audit with 5,000 synthetic products: parent-category price sorting uses `idx_products_status_price` without a temp sort (4,500 candidates, 13 returned); low-stock count uses `idx_variants_stock` (1,766 candidates, 1 aggregate); sitemap category read uses `idx_products_status_cat` (7 candidates, bounded at 2,000).
+
 ### 8P. UddoktaPay adapter (optional, off by default)
 - Read the official docs (uddoktapay.readme.io) and official libraries first. Test only against the sandbox. Never commit keys.
 - `PaymentGateway` interface (createCharge, verifyPayment) with a thin fetch-based UddoktaPay client. Optional secret UDDOKTAPAY_API_KEY plus the shop's panel URL stored in settings (https only, no private addresses). Hidden when not configured.
@@ -66,13 +79,11 @@ Delivered: canonical/hreflang/OG/Twitter, noindex rules, 160-char meta descripti
 - Never link past orders by phone number alone: only orders placed while signed in, or claimed with order number + phone.
 - Owner guide covers the Google Cloud setup in Bangla and English.
 
-### 9. Caching and resilience
-See the Phase 9 items in doc/BACKLOG.md (cache key must include the language cookie, snapshot fallback, degraded mode, purge hooks, query audit).
-
 ### 10. Load test, packaging, docs
 k6 load tests against a staging deployment only, README, owner guide (Bangla and English), docs/CUSTOMIZE, fork-and-connect test on a fresh account.
 
 ## Before any real shop goes live (checklist)
+- [ ] After deploying Phase 9, save Settings once (or another admin form) and confirm a `snapshot/catalog-*` object exists in R2, so degraded browsing works before the first incident.
 - [ ] Steadfast verified with real merchant credentials (test parcel created and refreshed).
 - [x] District-to-zone mapping is editable (verify it is correct for the shop's delivery areas).
 - [x] Paid-only revenue metric exists so cash collected is not confused with placed orders.
@@ -82,6 +93,6 @@ k6 load tests against a staging deployment only, README, owner guide (Bangla and
 - [ ] Share previews checked with Facebook's Sharing Debugger on a product link (and in WhatsApp and Messenger).
 - [ ] Fork-and-connect test on a fresh account (fork, import repository, first deploy provisions D1/R2, runtime `ADMIN_PASSPHRASE`, setup wizard).
 - [ ] Image serving decided: Worker route (default) or custom-domain R2 URL.
-- [ ] Custom domain connected (needed for caching in Phase 9).
+- [ ] Custom domain connected (needed for the Cache API; `*.workers.dev` uses the smaller in-isolate cache).
 - [ ] Payment approach decided: manual only, or manual plus UddoktaPay.
 - [ ] Backups: D1 export schedule and R2 copy.

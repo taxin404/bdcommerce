@@ -65,6 +65,27 @@ describe('storefront cache', () => {
     expect(count()).toBe(1);
   });
 
+  it('hits across per-request proxy wrappers and invalidates the raw binding', async () => {
+    const { db, sqlite } = createTestDb();
+    insertSetting(sqlite, 'name', { en: 'Proxy Shop', bn: 'প্রক্সি শপ' });
+
+    const first = countRoundTrips(db);
+    const second = countRoundTrips(db);
+    const firstSettings = await loadStorefront(first.value);
+    const secondSettings = await loadStorefront(second.value);
+
+    expect(secondSettings).toBe(firstSettings);
+    expect(first.count()).toBe(1);
+    expect(second.count()).toBe(0);
+
+    await saveSettings(db, { name: { en: 'After proxy save', bn: 'প্রক্সি সেভ' } });
+
+    const third = countRoundTrips(db);
+    const fresh = await loadStorefront(third.value);
+    expect(fresh.config.name.en).toBe('After proxy save');
+    expect(third.count()).toBe(1);
+  });
+
   it('expires after the short TTL', async () => {
     const { db } = createTestDb();
     const settings = await loadStorefront(db);

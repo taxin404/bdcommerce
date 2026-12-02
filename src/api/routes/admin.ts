@@ -10,8 +10,14 @@ import { adminPresetRoutes } from './admin-presets';
 import { adminProductRoutes } from './admin-products';
 import { adminSettingsRoutes } from './admin-settings';
 import { adminSetupRoutes } from './admin-setup';
+import { getDefaultCache, purgePageCache } from '../../lib/cache';
 import { reindexProductFts } from '../../lib/search';
 import { scheduleSnapshot, shouldRefreshSnapshot } from '../../lib/snapshot';
+
+// Admin changes can affect the home/shop and the three static pages. A purge
+// bumps this isolate's generation first, so these Cache API deletes are only a
+// best-effort cleanup for the next isolate/edge location.
+const ADMIN_PURGE_PATHS = ['/', '/shop', '/page/about', '/page/delivery', '/page/returns'];
 
 export const adminRoutes = new Hono<AdminEnv>();
 
@@ -33,7 +39,17 @@ adminRoutes.use('*', async (c, next) => {
   } catch {
     executionCtx = undefined;
   }
+
   scheduleSnapshot(c.env, executionCtx);
+
+  const url = new URL(c.req.url);
+  const purge = purgePageCache({
+    cache: getDefaultCache(url.hostname),
+    origin: url.origin,
+    paths: ADMIN_PURGE_PATHS,
+  });
+  if (executionCtx) executionCtx.waitUntil(purge);
+  else void purge;
 });
 
 adminRoutes.get('/session', (c) => {

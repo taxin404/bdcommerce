@@ -5,6 +5,7 @@ import {
   loadConfigFromRows,
   loadConfigRows,
 } from '../../src/lib/config';
+import { buildSnapshot } from '../../src/lib/snapshot';
 import { createTestDb, insertSetting } from '../helpers/d1-sqlite';
 
 function percentile(values: readonly number[], fraction: number): number {
@@ -27,6 +28,50 @@ function measure(run: () => void, iterations: number): { p50: number; p95: numbe
     p95: percentile(samples, 0.95),
     mean: samples.reduce((sum, value) => sum + value, 0) / samples.length,
   };
+}
+
+function insertSnapshotCatalog(
+  sqlite: ReturnType<typeof createTestDb>['sqlite'],
+  count: number,
+): void {
+  const now = new Date('2026-01-01T00:00:00.000Z').toISOString();
+  sqlite.exec('BEGIN');
+  try {
+    sqlite
+      .prepare(
+        `INSERT INTO categories (id, slug, name, name_bn, parent_id, sort, active)
+         VALUES (1, 'bench', 'Bench', NULL, NULL, 0, 1)`,
+      )
+      .run();
+    const product = sqlite.prepare(
+      `INSERT INTO products
+         (id, slug, title, title_bn, description, category_id, price, compare_at_price,
+          status, track_stock, attributes, featured, created_at, updated_at)
+       VALUES (?, ?, ?, NULL, ?, 1, ?, NULL, 'active', 1, ?, ?, ?, ?)`,
+    );
+    const variant = sqlite.prepare(
+      `INSERT INTO variants (id, product_id, sku, title, options, price, stock, active)
+       VALUES (?, ?, ?, 'Default', NULL, NULL, 5, 1)`,
+    );
+    for (let id = 1; id <= count; id += 1) {
+      product.run(
+        id,
+        `bench-${id}`,
+        `Bench ${id}`,
+        'A benchmark product description.',
+        id * 10,
+        null,
+        id % 4 === 0 ? 1 : 0,
+        now,
+        now,
+      );
+      variant.run(id, id, `BENCH-${id}`);
+    }
+    sqlite.exec('COMMIT');
+  } catch (error) {
+    sqlite.exec('ROLLBACK');
+    throw error;
+  }
 }
 
 describe.skipIf(process.env.BENCH !== '1')('config CPU benchmark', () => {
@@ -66,5 +111,27 @@ describe.skipIf(process.env.BENCH !== '1')('config CPU benchmark', () => {
 
     expect(parsed.name.en).toBe('Benchmark Shop');
     expect(warm.p50).toBeLessThan(cold.p50);
+  });
+
+  it('measures a 2,000-product snapshot build', async () => {
+    const { db, sqlite } = createTestDb();
+    insertSetting(sqlite, 'name', { en: 'Snapshot Bench', bn: 'স্ন্যাপশট বেঞ্চ' });
+    insertSnapshotCatalog(sqlite, 2_000);
+
+    // Warm the module and the SQLite page cache.
+    await buildSnapshot(db);
+
+    const samples: number[] = [];
+    for (let index = 0; index < 5; index += 1) {
+      const start = performance.now();
+      const snapshot = await buildSnapshot(db);
+      samples.push(performance.now() - start);
+      expect(snapshot.products).toHaveLength(2_000);
+    }
+
+    console.log(
+      `[cpu] snapshot 2000 products: p50=${percentile(samples, 0.5).toFixed(2)}ms ` +
+        `p95=${percentile(samples, 0.95).toFixed(2)}ms`,
+    );
   });
 });

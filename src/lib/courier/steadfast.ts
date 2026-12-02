@@ -92,11 +92,15 @@ export function createSteadfastCourier(
 
       if (!response.ok) {
         const object = await readJson(response);
+        if (controller.signal.aborted) throw new CourierError('timeout');
         throw detect?.(response.status, object) ?? statusError(response.status);
       }
 
       const object = await readJson(response);
-      if (!object) throw new CourierError('invalid_response');
+      if (!object) {
+        if (controller.signal.aborted) throw new CourierError('timeout');
+        throw new CourierError('invalid_response');
+      }
 
       const status = typeof object.status === 'number' ? object.status : null;
       if (status !== null && status !== 200) {

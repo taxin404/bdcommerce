@@ -52,6 +52,9 @@ const filters = parseOrderListFilters({
   to: isPost ? formValue('to') : Astro.url.searchParams.get('to'),
 });
 if (resolvedPhone.invalid) filters.errors.push('invalid_phone');
+if (!isPost && Astro.url.searchParams.get('phone_error') === '1' && !resolvedPhone.invalid) {
+  filters.errors.push('invalid_phone');
+}
 
 if (resolvedPhone.remember) {
   Astro.cookies.set(
@@ -67,6 +70,7 @@ const postedFilterParams = new URLSearchParams();
 if (filters.status) postedFilterParams.set('status', filters.status);
 if (filters.fromDate) postedFilterParams.set('from', filters.fromDate);
 if (filters.toDate) postedFilterParams.set('to', filters.toDate);
+if (resolvedPhone.invalid) postedFilterParams.set('phone_error', '1');
 const postedFilterSearch = postedFilterParams.toString();
 
 // POST then redirect to a GET, and clear the cookie through a redirect too,
@@ -189,7 +193,7 @@ const statusClass: Record<string, string> = {
         {t(locale, 'admin.order.filter')}
       </button>
       <a
-        href="/admin/orders"
+        href="/admin/orders?clear_phone=1"
         class="rounded border border-slate-300 bg-white px-4 py-2 text-sm hover:bg-slate-50"
       >
         {t(locale, 'admin.order.clear')}

@@ -65,6 +65,7 @@ describe('admin order phone filter cookie', () => {
     expect(source).toContain('ADMIN_ORDER_PHONE_COOKIE');
     expect(source).toContain('method="post"');
     expect(source).toContain('adminOrderPhoneCookieOptions');
+    expect(source).toContain("phone_error");
     expect(source).not.toContain("baseParams.set('phone'");
     expect(source).not.toContain("searchParams.get('phone')");
   });

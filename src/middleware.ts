@@ -146,6 +146,8 @@ export const onRequest = defineMiddleware(async (context, next) => {
             request: context.request,
             cache,
             load: () => next(),
+          }).catch((error: unknown) => {
+            if (isD1Unavailable(error)) openD1Circuit();
           });
           try {
             context.locals.cfContext?.waitUntil(refresh);

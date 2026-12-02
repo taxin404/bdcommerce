@@ -58,6 +58,15 @@ const writePatterns = [
   /syncProductFts|deleteProductFts|reindexProductFts/,
 ];
 
+const writeHelpers = [
+  /saveSettings\s*\(/,
+  /completeSetup\s*\(/,
+  /applyPreset\s*\(/,
+  /createSessionCookie\s*\(/,
+  /recordLoginFailure\s*\(/,
+  /clearLoginFailures\s*\(/,
+];
+
 describe('no D1 writes on GET pages and public GET routes', () => {
   it.each(readOnlyFiles)('%s', (file) => {
     const source = readFileSync(file, 'utf8');
@@ -87,7 +96,7 @@ describe('no D1 writes on GET pages and public GET routes', () => {
         );
         const handler = mutation === -1 ? segment : segment.slice(0, mutation);
 
-        for (const pattern of writePatterns) {
+        for (const pattern of [...writePatterns, ...writeHelpers]) {
           expect(handler, `${file} GET handler matched ${pattern}`).not.toMatch(pattern);
         }
       });

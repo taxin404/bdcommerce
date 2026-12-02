@@ -5,6 +5,7 @@ import {
   invalidateConfigCache,
   loadConfigFromRows,
 } from './config';
+import { d1Identity } from './db-identity';
 import { parseHomeSections, type HomeSection } from './sections';
 
 export interface StorefrontSettings {
@@ -21,23 +22,24 @@ interface StorefrontCacheEntry {
 // `home_sections` parsing and the config merge are repeated on every home,
 // shop, product, cart, and checkout render. Keep the parsed result for a short
 // time and invalidate it from the admin write that changed it.
-const storefrontCache = new WeakMap<D1Database, StorefrontCacheEntry>();
+const storefrontCache = new WeakMap<object, StorefrontCacheEntry>();
 
 export function getCachedStorefront(
   db: D1Database,
   now: number = Date.now(),
 ): StorefrontSettings | null {
-  const entry = storefrontCache.get(db);
+  const key = d1Identity(db);
+  const entry = storefrontCache.get(key);
   if (!entry) return null;
   if (now - entry.cachedAt > CONFIG_CACHE_TTL_MS) {
-    storefrontCache.delete(db);
+    storefrontCache.delete(key);
     return null;
   }
   return entry.settings;
 }
 
 export function invalidateStorefrontCache(db: D1Database): void {
-  storefrontCache.delete(db);
+  storefrontCache.delete(d1Identity(db));
   invalidateConfigCache(db);
 }
 
@@ -66,7 +68,7 @@ export async function loadStorefront(db: D1Database): Promise<StorefrontSettings
     setupCompleted: isSetupComplete(results),
   };
 
-  storefrontCache.set(db, { settings, cachedAt: Date.now() });
+  storefrontCache.set(d1Identity(db), { settings, cachedAt: Date.now() });
   cacheConfig(db, settings.config);
   return settings;
 }

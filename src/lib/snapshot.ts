@@ -24,6 +24,8 @@ export const SNAPSHOT_MAX_ATTRIBUTES = 2_000;
 export const SNAPSHOT_MAX_OPTIONS = 500;
 export const SNAPSHOT_MAX_IMAGES_PER_PRODUCT = 10;
 export const SNAPSHOT_MAX_VARIANTS_PER_PRODUCT = 20;
+export const SNAPSHOT_MAX_VARIANT_ROWS = 20_000;
+export const SNAPSHOT_MAX_IMAGE_ROWS = 20_000;
 export const SNAPSHOT_MEMORY_TTL_MS = 60_000;
 
 /** The subset of `SiteConfig` that is already public on the storefront. */
@@ -218,11 +220,71 @@ export function parseSnapshot(raw: string): StorefrontSnapshot | null {
   if (typeof parsed.generatedAt !== 'string') return null;
 
   const config = parsed.config;
-  if (!isObject(config.name) || !isObject(config.locale)) return null;
-  if (!isObject(config.theme) || !isObject(config.currency)) return null;
-
   for (const key of PUBLIC_CONFIG_KEYS) {
     if (!(key in config)) return null;
+  }
+  for (const key of [
+    'name',
+    'tagline',
+    'locale',
+    'currency',
+    'theme',
+    'features',
+    'shipping',
+    'payments',
+    'images',
+    'inventory',
+    'social',
+    'contact',
+    'pages',
+  ]) {
+    if (!isObject(config[key])) return null;
+  }
+
+  const pages = config.pages as Record<string, unknown>;
+  for (const slug of ['about', 'delivery', 'returns']) {
+    const page = pages[slug];
+    if (!isObject(page) || typeof page.en !== 'string' || typeof page.bn !== 'string') {
+      return null;
+    }
+  }
+
+  const contact = config.contact as Record<string, unknown>;
+  const address = contact.address;
+  if (
+    typeof contact.phone !== 'string' ||
+    typeof contact.email !== 'string' ||
+    !isObject(address) ||
+    typeof address.en !== 'string' ||
+    typeof address.bn !== 'string'
+  ) {
+    return null;
+  }
+
+  const social = config.social as Record<string, unknown>;
+  for (const key of ['facebook', 'messenger', 'whatsapp', 'instagram']) {
+    if (typeof social[key] !== 'string') return null;
+  }
+
+  const currency = config.currency as Record<string, unknown>;
+  const features = config.features as Record<string, unknown>;
+  const inventory = config.inventory as Record<string, unknown>;
+  const theme = config.theme as Record<string, unknown>;
+  if (typeof currency.symbol !== 'string' || typeof currency.bnDigits !== 'boolean') {
+    return null;
+  }
+  if (typeof features.stockTracking !== 'boolean') return null;
+  if (typeof inventory.lowStockThreshold !== 'number') return null;
+  if (
+    typeof theme.primary !== 'string' ||
+    typeof theme.font !== 'string' ||
+    typeof theme.preset !== 'string'
+  ) {
+    return null;
+  }
+
+  for (const section of parsed.sections) {
+    if (!isObject(section) || typeof section.type !== 'string') return null;
   }
 
   for (const product of parsed.products) {
@@ -230,6 +292,14 @@ export function parseSnapshot(raw: string): StorefrontSnapshot | null {
     if (typeof product.slug !== 'string' || typeof product.title !== 'string') return null;
     if (typeof product.price !== 'number') return null;
     if (!Array.isArray(product.variants) || !Array.isArray(product.images)) return null;
+
+    for (const variant of product.variants) {
+      if (!isObject(variant) || typeof variant.title !== 'string') return null;
+      if (typeof variant.stock !== 'number') return null;
+    }
+    for (const image of product.images) {
+      if (!isObject(image) || typeof image.r2_key !== 'string') return null;
+    }
   }
 
   for (const category of parsed.categories) {
@@ -276,7 +346,7 @@ export function snapshotKey(id: string): string {
 /** Newest object wins; used only when the settings table cannot be read. */
 async function discoverSnapshotKey(bucket: SnapshotBucket): Promise<string | null> {
   const listed = await withR2Timeout(
-    bucket.list({ prefix: SNAPSHOT_PREFIX, limit: 20 }),
+    bucket.list({ prefix: SNAPSHOT_PREFIX, limit: 1000 }),
     'R2 snapshot list',
   );
   const objects = [...listed.objects].sort((first, second) => {
@@ -421,11 +491,6 @@ export async function buildSnapshot(
   const categoriesTruncated =
     categoriesResult.results.length > SNAPSHOT_MAX_CATEGORIES;
 
-  const countRow = await db
-    .prepare("SELECT COUNT(*) AS count FROM products WHERE status = 'active'")
-    .first<{ count: number }>();
-  const totalActive = Number(countRow?.count ?? 0);
-
   const productsResult = await db
     .prepare(
       `SELECT id, slug, title, title_bn, description, description_bn, category_id,
@@ -439,34 +504,58 @@ export async function buildSnapshot(
     .all<ProductRow>();
 
   const selected = productsResult.results.slice(0, SNAPSHOT_MAX_PRODUCTS);
-  let truncated = totalActive > selected.length || categoriesTruncated;
+  let truncated =
+    productsResult.results.length > SNAPSHOT_MAX_PRODUCTS || categoriesTruncated;
 
+  // Restrict the child rows to the products that are actually in the snapshot;
+  // a large catalog must not make every admin save read every variant/image.
   const variantsResult = await db
     .prepare(
       `SELECT v.product_id, v.id, v.sku, v.title, v.options, v.price, v.stock
          FROM variants v
-         JOIN products p ON p.id = v.product_id
-        WHERE p.status = 'active' AND v.active = 1
+         JOIN (
+           SELECT id FROM products
+            WHERE status = 'active'
+            ORDER BY featured DESC, id DESC
+            LIMIT ?
+         ) p ON p.id = v.product_id
+        WHERE v.active = 1
         ORDER BY v.product_id, v.id
-        LIMIT 20000`,
+        LIMIT ?`,
     )
+    .bind(SNAPSHOT_MAX_PRODUCTS, SNAPSHOT_MAX_VARIANT_ROWS + 1)
     .all<VariantRow>();
 
   const imagesResult = await db
     .prepare(
       `SELECT i.product_id, i.id, i.r2_key, i.alt, i.sort
          FROM product_images i
-         JOIN products p ON p.id = i.product_id
-        WHERE p.status = 'active'
+         JOIN (
+           SELECT id FROM products
+            WHERE status = 'active'
+            ORDER BY featured DESC, id DESC
+            LIMIT ?
+         ) p ON p.id = i.product_id
         ORDER BY i.product_id, i.sort, i.id
-        LIMIT 20000`,
+        LIMIT ?`,
     )
+    .bind(SNAPSHOT_MAX_PRODUCTS, SNAPSHOT_MAX_IMAGE_ROWS + 1)
     .all<ImageRow>();
+
+  if (
+    variantsResult.results.length > SNAPSHOT_MAX_VARIANT_ROWS ||
+    imagesResult.results.length > SNAPSHOT_MAX_IMAGE_ROWS
+  ) {
+    truncated = true;
+  }
 
   const variantsByProduct = new Map<number, SnapshotVariant[]>();
   for (const row of variantsResult.results) {
     const list = variantsByProduct.get(row.product_id) ?? [];
-    if (list.length >= SNAPSHOT_MAX_VARIANTS_PER_PRODUCT) continue;
+    if (list.length >= SNAPSHOT_MAX_VARIANTS_PER_PRODUCT) {
+      truncated = true;
+      continue;
+    }
     list.push({
       id: row.id,
       sku: truncate(row.sku, 100),
@@ -481,7 +570,10 @@ export async function buildSnapshot(
   const imagesByProduct = new Map<number, SnapshotImage[]>();
   for (const row of imagesResult.results) {
     const list = imagesByProduct.get(row.product_id) ?? [];
-    if (list.length >= SNAPSHOT_MAX_IMAGES_PER_PRODUCT) continue;
+    if (list.length >= SNAPSHOT_MAX_IMAGES_PER_PRODUCT) {
+      truncated = true;
+      continue;
+    }
     list.push({
       id: row.id,
       r2_key: truncate(row.r2_key, 300) ?? '',
@@ -560,7 +652,7 @@ async function deleteOldSnapshots(
   keepKey: string,
 ): Promise<void> {
   const listed = await withR2Timeout(
-    bucket.list({ prefix: SNAPSHOT_PREFIX, limit: 20 }),
+    bucket.list({ prefix: SNAPSHOT_PREFIX, limit: 1000 }),
     'R2 snapshot list',
   );
   const stale = listed.objects

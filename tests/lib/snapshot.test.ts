@@ -105,6 +105,24 @@ describe('public snapshot', () => {
     expect(snapshot.truncated).toBe(true);
   });
 
+  it('marks truncation when a product exceeds the per-product variant cap', async () => {
+    const { db, sqlite } = createTestDb();
+    insertProduct(sqlite, {
+      id: 1,
+      title: 'Many variants',
+      price: 100,
+      variants: Array.from({ length: 21 }, (_, index) => ({
+        id: index + 1,
+        title: `Variant ${index + 1}`,
+        stock: 1,
+      })),
+    });
+
+    const snapshot = await buildSnapshot(db, { now: NOW });
+    expect(snapshot.truncated).toBe(true);
+    expect(snapshot.products[0]?.variants).toHaveLength(20);
+  });
+
   it('keeps the serialized snapshot under 3 MB and truncates fields', async () => {
     const { db, sqlite } = createTestDb();
     insertSetting(sqlite, 'name', { en: 'Big Shop', bn: 'বড় শপ' });

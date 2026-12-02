@@ -70,6 +70,8 @@ describe('cache path and request rules', () => {
 
   it('never caches POST, admin sessions, authorization, or ranges', () => {
     expect(isCacheableRequest(request('/shop'), '/shop')).toBe(true);
+    expect(isCacheableRequest(request('/shop?lang=bn'), '/shop')).toBe(false);
+    expect(isCacheableRequest(request('/shop?lang=en'), '/shop')).toBe(false);
     expect(isCacheableRequest(request('/shop', { method: 'POST' }), '/shop')).toBe(false);
     expect(
       isCacheableRequest(request('/shop', { headers: { cookie: 'admin_session=abc' } }), '/shop'),
@@ -111,15 +113,32 @@ describe('cache keys', () => {
     expect(plain).not.toBe(otherHost);
     expect(plain).not.toBe(bangla);
     expect(bangla).toBe(queryLang);
+    expect(plain).toContain('/.bd-cache/default/');
+    expect(bangla).toContain('/.bd-cache/bn/');
+    expect(plain).not.toContain('#');
   });
 
   it('ignores query parameter order and unknown language values', () => {
-    const first = buildCacheKey({ url: 'https://shop.example/shop?a=1&b=2' });
-    const second = buildCacheKey({ url: 'https://shop.example/shop?b=2&a=1' });
+    const first = buildCacheKey({ url: 'https://shop.example/shop?q=one&sort=price-asc' });
+    const second = buildCacheKey({ url: 'https://shop.example/shop?sort=price-asc&q=one' });
     const unknown = buildCacheKey({ url: 'https://shop.example/shop?lang=fr' });
 
     expect(first).toBe(second);
-    expect(unknown).toContain('#lang=default');
+    expect(unknown).toContain('/.bd-cache/default/');
+  });
+
+  it('drops tracking params and non-shop query strings from the key', () => {
+    const clean = buildCacheKey({ url: 'https://shop.example/shop?category=saree' });
+    const tracked = buildCacheKey({
+      url: 'https://shop.example/shop?category=saree&fbclid=abc&utm_source=fb',
+    });
+    const product = buildCacheKey({ url: 'https://shop.example/p/cotton-panjabi' });
+    const productTracked = buildCacheKey({
+      url: 'https://shop.example/p/cotton-panjabi?utm_campaign=x',
+    });
+
+    expect(tracked).toBe(clean);
+    expect(productTracked).toBe(product);
   });
 });
 
@@ -265,10 +284,42 @@ describe('stale-while-revalidate', () => {
     const fresh = await readCachedPage({ request: request('/shop'), now: 1_090_000 });
     expect(await fresh?.response.text()).toBe('new');
   });
+
+  it('propagates a failed refresh so the caller can open the breaker', async () => {
+    await storeCachedPage({
+      request: request('/shop'),
+      response: htmlResponse('old'),
+      now: 1_000_000,
+    });
+
+    await expect(
+      refreshCachedPage({
+        request: request('/shop'),
+        load: async () => {
+          throw new Error('D1_ERROR: Network connection lost');
+        },
+        now: 1_090_000,
+      }),
+    ).rejects.toThrow('D1_ERROR');
+
+    const stale = await readCachedPage({ request: request('/shop'), now: 1_090_000 });
+    expect(await stale?.response.text()).toBe('old');
+  });
 });
 
 describe('purge', () => {
   beforeEach(() => resetPageCacheForTests());
+
+  it('caps Cache API deletes for a multi-page admin purge', async () => {
+    const cache = new FakeCache();
+    await purgePageCache({
+      origin: 'https://shop.example',
+      paths: ['/', '/shop', '/page/about', '/page/delivery', '/page/returns'],
+      cache,
+    });
+
+    expect(cache.deleted.length).toBeLessThanOrEqual(20);
+  });
 
   it('makes memory entries unreachable and deletes the current Cache API keys', async () => {
     const cache = new FakeCache();
@@ -297,5 +348,6 @@ describe('cache state headers', () => {
 
     const miss = withCacheState(htmlResponse(), 'MISS');
     expect(miss.headers.get(CACHE_STATUS_HEADER)).toBe('MISS');
+    expect(miss.headers.get('cache-control')).toContain('must-revalidate');
   });
 });

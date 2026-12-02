@@ -1,3 +1,4 @@
+import defaultConfig from '../../site.config';
 import { t, type Locale } from './i18n';
 import { imageUrl } from './image';
 import { pickLocalized, resolveLocale } from './locale';
@@ -847,26 +848,31 @@ export function renderDegradedPage(input: DegradedPageInput): Response {
 }
 
 /** Used when D1 is down and no snapshot exists yet. */
-export function renderUnavailableResponse(locale: Locale = 'en'): Response {
+export function renderUnavailableResponse(
+  locale: Locale = 'en',
+  config: SnapshotConfig = defaultConfig,
+): Response {
+  const links = fallbackLinks(config, locale);
   const html = `<!doctype html>
 <html lang="${locale}">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="robots" content="noindex, nofollow">
-<title>${escapeHtml(t(locale, 'offline.noSnapshotTitle'))}</title>
+<title>${escapeHtml(t(locale, 'offline.noSnapshotTitle'))} · ${escapeHtml(shopName(config, locale))}</title>
 <style>
 body{margin:0;min-height:100vh;display:grid;place-items:center;background:#f8fafc;color:#0f172a;font:16px/1.6 system-ui,sans-serif}
 main{max-width:34rem;margin:2rem;padding:2rem;background:#fff;border:1px solid #e2e8f0;border-radius:1rem}
 h1{margin:0 0 .75rem;font-size:1.4rem;color:#0f766e}
 p{margin:.5rem 0}
 a{color:#0f766e}
+main a{margin-right:1rem}
 </style>
 </head>
 <body><main>
 <h1>${escapeHtml(t(locale, 'offline.noSnapshotTitle'))}</h1>
 <p>${escapeHtml(t(locale, 'offline.noSnapshotText'))}</p>
-<p><a href="/">${escapeHtml(t(locale, 'offline.retry'))}</a></p>
+${links || `<p><a href="/">${escapeHtml(t(locale, 'offline.retry'))}</a></p>`}
 </main></body></html>`;
   return htmlResponse(html, 503);
 }

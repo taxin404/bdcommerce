@@ -1,3 +1,5 @@
+import { D1_RAW } from './db-identity';
+
 export interface Counted<T> {
   value: T;
   count: () => number;
@@ -8,6 +10,7 @@ export function countCalls<T extends object>(value: T): Counted<T> {
   let count = 0;
   const proxy = new Proxy(value, {
     get(target, property, receiver) {
+      if (property === D1_RAW) return target;
       const original = Reflect.get(target, property, receiver);
       if (typeof original !== 'function') return original;
 
@@ -63,6 +66,7 @@ export function countRoundTrips<T extends object>(value: T): Counted<T> {
 
   const proxy = new Proxy(value, {
     get(target, property, receiver) {
+      if (property === D1_RAW) return target;
       const original = Reflect.get(target, property, receiver);
       if (typeof original !== 'function') return original;
 

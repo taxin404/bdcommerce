@@ -2,6 +2,11 @@ import { defineMiddleware } from 'astro:middleware';
 import { env } from 'cloudflare:workers';
 import { validateAdminPassphrase } from './lib/admin-passphrase';
 import { ADMIN_COOKIE_NAME, verifySessionCookie } from './lib/auth';
+import {
+  databaseNotReadyResponse,
+  getSchemaStatus,
+  shouldCheckCoreSchema,
+} from './lib/db-setup-guard';
 
 function harden(response: Response): Response {
   response.headers.set('X-Frame-Options', 'DENY');
@@ -13,6 +18,16 @@ function harden(response: Response): Response {
 
 export const onRequest = defineMiddleware(async (context, next) => {
   const { pathname, search } = context.url;
+
+  // API and image routes have their own JSON/binary responses. Every page,
+  // public or admin, gets the friendly setup page while the schema is missing.
+  if (shouldCheckCoreSchema(pathname)) {
+    const schema = await getSchemaStatus(env.DB);
+    if (!schema.ready) {
+      return databaseNotReadyResponse();
+    }
+  }
+
   if (!pathname.startsWith('/admin')) {
     return next();
   }

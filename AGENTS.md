@@ -4,8 +4,8 @@ Read this file first in every session. Then read `doc/PLAN.md` and work on **one
 
 ## Repository
 
-- Canonical template: <https://github.com/taxin-404/bdcommerce>. Keep the repository public so the Deploy to Cloudflare button works.
-- Deployed shops are forks. Pull template updates with `scripts/sync-upstream.sh`; keep business-specific changes in `site.config.ts` and the `settings` table.
+- Canonical template: <https://github.com/taxin-404/bdcommerce>. Keep the repository public so Workers Builds can import a fork (and the optional Deploy to Cloudflare button works).
+- Deployed shops are forks. Pull template updates with GitHub's **Sync fork** (`Update branch`); Cloudflare redeploys on every push to the production branch. Keep business-specific changes in `site.config.ts` and the `settings` table.
 - Work on one `phase-N` branch per phase. Never commit real Cloudflare resource IDs or secrets.
 
 ## Dependency release age
@@ -59,22 +59,22 @@ quota exhausted, a traffic spike hammering D1, or one failing request. Design fo
 7. **Cheap health endpoint.** `/api/health` makes no D1 write and is safe for an external uptime monitor.
 8. **Friendly errors.** Every failure shows a clear Bangla/English message with retry, never a raw error page.
 
-## One-click deploy rules (Deploy to Cloudflare button)
+## Deploy rules (fork and connect)
 
-The primary install path is the **Deploy to Cloudflare** button, used by non-developers with no terminal:
+The primary install path is **fork the repo on GitHub, then connect the fork in Cloudflare** (Workers & Pages → Create → Import a repository), used by non-developers with no terminal. A **Deploy to Cloudflare** button remains as an alternative that creates a separate copy (no Sync fork):
 `https://deploy.workers.cloudflare.com/?url=https://github.com/taxin-404/bdcommerce`
 
-1. The repo stays **public** and the app stays a **Workers** app (the button does not support Pages).
-2. `wrangler.jsonc` declares the D1 binding `DB` and R2 binding `IMAGES` **without resource IDs**, so the button auto-provisions them.
-   **Never commit real database IDs or bucket IDs.** Check the current Wrangler and deploy-button docs for the exact config shape.
-3. `package.json` has `build` and `deploy` scripts. The deploy pipeline (Deploy to Cloudflare button or git deploy) applies remote D1 migrations and then deploys the Worker; the agent never runs those commands directly.
-   Migrations must be idempotent, forward-only, and safe to run on every deploy. No destructive statements without an explicit new migration.
-4. `.dev.vars.example` lists every secret with a comment; the button prompts for them. **`ADMIN_PASSPHRASE` is the only required secret.**
+1. The repo stays **public** and the app stays a **Workers** app (neither the button nor Workers Builds supports Pages). The dashboard Worker name should match `name` in `wrangler.jsonc` (`bdcommerce`). The official rule and error are in <https://developers.cloudflare.com/workers/ci-cd/builds/troubleshoot/#workers-name-requirement>; on Wrangler v3+ Workers Builds overrides a mismatch with `WRANGLER_CI_OVERRIDE_NAME` and may open a PR to align the config, so matching avoids that.
+2. `wrangler.jsonc` declares the D1 binding `DB` and R2 binding `IMAGES` **without resource IDs**, so the first deploy auto-provisions them.
+   **Never commit real database IDs or bucket IDs.**
+3. `package.json` has `build` and `deploy` scripts; Workers Builds runs `pnpm run build` and then `pnpm run deploy` (`node scripts/deploy.mjs`). The deploy script checks whether the D1 database exists: if it does, it applies migrations (`wrangler d1 migrations apply DB --remote`) and then runs `wrangler deploy`; if it does not, it runs `wrangler deploy` first (auto-provisioning D1 and R2) and then applies the migrations. It stops with a non-zero exit code if the existence check fails for any reason other than "not found", or if a migration or the deploy fails. It writes no account or resource IDs and is safe to rerun. The agent never runs these commands directly.
+4. **Migrations may run before the new code goes live.** Every migration must stay compatible with the previously deployed code: additive only (new tables, columns, indexes, triggers, or data backfills), with **no drops or renames in the same release**. Remove an old column or table only in a later release, after the code that used it is gone.
+5. `.dev.vars.example` lists every secret with a comment. **`ADMIN_PASSPHRASE` is the only required secret** and is added as a **runtime secret** under Worker → Settings → Variables and Secrets, not as a build variable.
    Everything else (Turnstile, courier keys, Conversions API token) is optional and the app must start and work without it.
    The session HMAC key is derived from `ADMIN_PASSPHRASE` (HKDF) plus a random per-install salt stored in `settings`.
-5. After deploy, **no CLI step may be required.** Business info, theme, payment numbers, delivery fees, and business presets (demo data)
+6. After deploy, **no CLI step may be required.** Business info, theme, payment numbers, delivery fees, and business presets (demo data)
    are all done in the browser through the first-run setup wizard in `/admin`.
-6. Keep business-specific changes in `site.config.ts` and the `settings` table so a deployed fork can pull template updates (`scripts/sync-upstream.sh`) with minimal merge conflicts.
+7. Keep business-specific changes in `site.config.ts` and the `settings` table so GitHub **Sync fork** (`Update branch`) rarely conflicts; Cloudflare redeploys on every push to the production branch.
 
 ## Stack (decided — do not swap without asking)
 

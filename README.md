@@ -1,19 +1,12 @@
 # BD Commerce
 
-[![Deploy to Cloudflare](https://deploy.workers.cloudflare.com/button)](https://deploy.workers.cloudflare.com/?url=https://github.com/taxin-404/bdcommerce)
-
 > ### Installing — read this first
 >
-> **Option A: the one-click button above (tested).** Click it once. Cloudflare makes your own copy of this repository in your GitHub account, creates the database and image storage, and deploys from that copy. You do not need to fork first. Do not fork and then click the button with your fork's address: you would end up with two repositories. The copy is not a linked fork, so to pull updates run this in your copy:
-> ```bash
-> git remote add upstream https://github.com/taxin-404/bdcommerce.git   # first time only
-> git fetch upstream
-> git merge upstream/main
-> git push
-> ```
-> **Option B: fork and connect (being tested, it will become the main path).** Fork this repository on GitHub, then in Cloudflare choose Workers & Pages, Create, Import a repository, and pick your fork. The Worker must be named `bdcommerce`, the Build command is `pnpm run build`, and the Deploy command is `pnpm run deploy`. After the first deploy, add the runtime secret `ADMIN_PASSPHRASE` under the Worker's Settings, Variables and Secrets. Updates then come from GitHub's "Sync fork" button. Until the deploy script is updated for this flow, the first deploy may fail at the database step, so use Option A for now.
+> **Fork and connect (recommended).** Fork this repository on GitHub, then in Cloudflare open **Workers & Pages → Create → Import a repository** and pick your fork. The Worker name must be `bdcommerce` (it must match `name` in `wrangler.jsonc`), the Build command is `pnpm run build`, and the Deploy command is `pnpm run deploy`. After the first deploy, add the runtime secret `ADMIN_PASSPHRASE` under **Worker → Settings → Variables and Secrets**, then open `/admin` and finish the setup wizard.
 >
-> After either option, open `/admin`, sign in with your passphrase, and finish the setup wizard. Changing shop settings never needs code. Export a backup of your database before updating.
+> Updates come from GitHub's **Sync fork → Update branch**, which triggers a new Cloudflare deploy. Back up your database first. See [Updating](#updating) for details.
+>
+> A [one-click button](#alternative-one-click-button-creates-a-separate-copy-no-sync-fork) remains available until this flow is tested end to end. It creates a separate copy of the repository, so **Sync fork does not apply** to it.
 
 A free-tier, config-driven e-commerce template for small Bangladeshi businesses.
 Built with Astro SSR, Hono, D1, and R2 on Cloudflare Workers. It is built for the
@@ -47,6 +40,9 @@ remaining work is in [`doc/ROADMAP.md`](doc/ROADMAP.md).
 The template is not "finished" until this checklist is done (details in
 [`doc/ROADMAP.md`](doc/ROADMAP.md)):
 
+- [ ] Fork-and-connect test on a fresh account: fork, import the repository, let the
+      first deploy provision D1/R2, add `ADMIN_PASSPHRASE` as a runtime secret, and
+      finish the setup wizard.
 - [ ] Verify the Steadfast integration with real merchant credentials. It has only
       been tested against a stand-in, not the live service.
 - [ ] Set a strong `ADMIN_PASSPHRASE` (16+ random characters).
@@ -58,31 +54,61 @@ The template is not "finished" until this checklist is done (details in
 - [ ] Connect a custom domain (needed for page caching later).
 - [ ] Set up backups (D1 export and an R2 copy).
 
-## One-click deploy
+## Fork and connect (recommended)
 
-Click the button above. Cloudflare reads `wrangler.jsonc`, provisions the D1
-database and R2 bucket automatically, runs `pnpm run build`, and then runs
-`pnpm run deploy`, which applies the database migrations and deploys the Worker.
-The template intentionally contains **no resource IDs**, so the generated IDs
-belong only to the deploying account and are never committed to this repository.
+1. **Fork** this repository on GitHub.
+2. In Cloudflare, open **Workers & Pages → Create → Import a repository** and choose your fork.
+3. Set the **Worker name** to `bdcommerce` to match `name` in `wrangler.jsonc`. On Wrangler v3+ Workers Builds overrides a mismatch with the dashboard name via `WRANGLER_CI_OVERRIDE_NAME` and may open a PR to align the config; matching avoids that.
+4. Set the **Build command** to `pnpm run build`.
+5. Set the **Deploy command** to `pnpm run deploy`. This runs `scripts/deploy.mjs`, which handles the first deploy safely.
+6. Deploy. On the first run the database does not exist yet, so the script runs `wrangler deploy` first (auto-provisioning D1 and R2 from the ID-free bindings) and then applies the migrations. Later deploys apply migrations first, then deploy the Worker.
+7. Open the Worker → **Settings → Variables and Secrets** and add `ADMIN_PASSPHRASE` as a **runtime secret** (a random passphrase of at least 16 characters, for example `openssl rand -base64 24`). It is not a build variable. Admin login stays disabled for missing, short, or placeholder/known-weak values.
+8. Open `/admin`, sign in, and finish the setup wizard. No terminal is needed.
 
-When the deploy prompts for `ADMIN_PASSPHRASE`, use a random passphrase of at
-least 16 characters (for example, `openssl rand -base64 24`). Admin login stays
-disabled for missing, short, or placeholder/known-weak values. The repository
-pins Node.js with `.node-version` (22.23.4) so the button build does not depend on
-the build image's current default.
+The template contains **no account IDs or resource IDs**. The first deploy creates the resources in your account and they are never committed to the repository. `ADMIN_PASSPHRASE` is the only required secret.
 
-After the first deploy, open `/admin`, sign in, and finish the setup wizard. No
-terminal is needed.
+If the database tables are missing (for example before the first migration completes), every page shows a friendly Bangla/English message telling you to set the Deploy command to `pnpm run deploy` and redeploy. `/api/health` keeps responding.
 
-Every push to the production branch deploys again, and migrations run on every
-deploy. They are forward-only and safe to repeat.
+Every push to the production branch deploys again. Migrations run on every deploy and must stay compatible with the previously deployed code: additive only, with no drops or renames in the same release.
+
+## Updating
+
+1. **Back up first:** export the D1 database (and copy R2 if you keep important images there).
+2. In your GitHub fork, choose **Sync fork → Update branch**.
+3. Cloudflare redeploys the production branch automatically.
+4. Conflicts should only appear in files you changed yourself. Keep business-specific changes in `site.config.ts` and the Admin → Settings table so Sync fork rarely conflicts.
+
+GitHub Sync fork is the update path for forks; there is no linked upstream remote to maintain.
+
+## Troubleshooting
+
+| Problem | Fix |
+| --- | --- |
+| Worker name mismatch | The dashboard Worker name should match `name` in `wrangler.jsonc`. The documented error is `The name in your Wrangler configuration file (<Worker name>) must match the name of your Worker` ([docs](https://developers.cloudflare.com/workers/ci-cd/builds/troubleshoot/#workers-name-requirement)). On Wrangler v3+ Workers Builds overrides the config name with `WRANGLER_CI_OVERRIDE_NAME` (the dashboard name) and may open a PR to align it; name both `bdcommerce` to avoid this. |
+| First deploy skips or fails at the database step | Set the Deploy command to `pnpm run deploy`. It checks for the D1 database, deploys first when it is missing, then applies migrations. |
+| Admin login says it is not configured | Add the runtime secret `ADMIN_PASSPHRASE` under Worker → Settings → Variables and Secrets (not Build variables), then reload `/admin`. |
+| First-deploy migration failure | Read the Workers Builds log. Fix the cause and retry the build; the deploy script is safe to rerun. Newer migrations must stay additive so the previous code keeps working while migrations run. |
+
+## Alternative: one-click button (creates a separate copy, no Sync fork)
+
+[![Deploy to Cloudflare](https://deploy.workers.cloudflare.com/button)](https://deploy.workers.cloudflare.com/?url=https://github.com/taxin-404/bdcommerce)
+
+Clicking the button makes a separate copy of this repository in your GitHub account and deploys it. It asks for `ADMIN_PASSPHRASE`. It is **not a linked fork**, so GitHub's **Sync fork** does not apply. To update that copy, add the template as a git remote and merge manually:
+
+```bash
+git remote add upstream https://github.com/taxin-404/bdcommerce.git   # first time only
+git fetch upstream
+git merge upstream/main
+git push
+```
+
+The button remains an alternative only until the fork-and-connect flow has been tested on a fresh account.
 
 ## Requirements
 
 - Node.js >= 22.23.4
 - pnpm
-- A Cloudflare account for deployment (not needed for local development)
+- A GitHub account (fork the repository) and a Cloudflare account for deployment (neither is needed for local development)
 - R2 may require a payment method on file, even within the free allowance
 
 ## Local development
@@ -180,7 +206,7 @@ Worker request budget.
   in the database, so a deploy cannot reset it, and it takes priority over the
   `R2_PUBLIC_URL` variable.
 - **Alternative:** the optional `R2_PUBLIC_URL` variable (Worker → Settings →
-  Variables and Secrets). It is not requested during the one-click setup.
+  Variables and Secrets). It is not requested during fork-and-connect setup.
 - Use a custom domain on the bucket for production. The free `r2.dev` address is
   for testing only: it is rate-limited and not cached.
 - Logo and QR addresses are saved when uploaded. Re-upload them if you later change
@@ -312,14 +338,15 @@ page (for example `[queries] home: 4`, `shop: 3`, `product: 4`, `checkout: 4`).
 | `pnpm db:migrate:local` | Apply migrations to local D1 |
 | `pnpm db:seed` | Load the local demo catalog (clothing, food, electronics) |
 | `pnpm db:migrate:remote` | Apply migrations to the deployed database (remote) |
-| `pnpm run deploy` | Apply remote migrations and deploy the Worker (use `run`; plain `pnpm deploy` is a different pnpm command) |
+| `pnpm run deploy` | Workers Builds deploy command: check the D1 database, apply migrations, and deploy the Worker (use `run`; plain `pnpm deploy` is a different pnpm command) |
 | `node scripts/generate-bd-geo.mjs` | Regenerate `src/data/bd-geo.json` from the upstream dataset |
 
 ## Secrets and optional settings
 
-`ADMIN_PASSPHRASE` is the only required secret. The one-click form asks for nothing
-else. Set it for a deployed shop in the Cloudflare dashboard (Worker → Settings →
-Variables and Secrets), and copy `.dev.vars.example` to `.dev.vars` for local use.
+`ADMIN_PASSPHRASE` is the only required secret. The fork-and-connect setup asks for
+nothing else. Add it for a deployed shop as a **runtime secret** in the Cloudflare
+dashboard (Worker → Settings → Variables and Secrets, not Build variables), and copy
+`.dev.vars.example` to `.dev.vars` for local use.
 Admin session cookies are signed with a key derived from it via HKDF-SHA256 plus a
 random per-install salt stored in the D1 `settings` table, so there is no separate
 `SESSION_SECRET`.

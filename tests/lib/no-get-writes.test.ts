@@ -38,6 +38,8 @@ const readOnlyFiles = [
   'src/layouts/StorefrontLayout.astro',
   'src/layouts/AdminLayout.astro',
   'src/layouts/PrintLayout.astro',
+  'src/middleware.ts',
+  'src/lib/db-setup-guard.ts',
   'src/api/routes/health.ts',
   'src/api/routes/images.ts',
 ];

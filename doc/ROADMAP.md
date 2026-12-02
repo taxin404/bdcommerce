@@ -62,7 +62,7 @@ Only ADMIN_PASSPHRASE uncommented in .dev.vars.example. Turnstile and Steadfast 
 See the Phase 9 items in doc/BACKLOG.md (cache key must include the language cookie, snapshot fallback, degraded mode, purge hooks, query audit).
 
 ### 10. Load test, packaging, docs
-k6 load tests against a staging deployment only, README, owner guide (Bangla and English), docs/CUSTOMIZE, sync-upstream script, Deploy button test on a fresh account.
+k6 load tests against a staging deployment only, README, owner guide (Bangla and English), docs/CUSTOMIZE, fork-and-connect test on a fresh account.
 
 ## Before any real shop goes live (checklist)
 - [ ] Steadfast verified with real merchant credentials (test parcel created and refreshed).
@@ -71,6 +71,7 @@ k6 load tests against a staging deployment only, README, owner guide (Bangla and
 - [ ] Turnstile decision made (enabled or deliberately off) and fraud limits reviewed.
 - [ ] Strong ADMIN_PASSPHRASE set (16+ random characters).
 - [ ] GUI test passed on the deployed shop: setup wizard, image upload, COD and bKash checkout, order lifecycle.
+- [ ] Fork-and-connect test on a fresh account (fork, import repository, first deploy provisions D1/R2, runtime `ADMIN_PASSPHRASE`, setup wizard).
 - [ ] Image serving decided: Worker route (default) or custom-domain R2 URL.
 - [ ] Custom domain connected (needed for caching in Phase 9).
 - [ ] Payment approach decided: manual only, or manual plus UddoktaPay.

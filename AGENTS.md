@@ -131,6 +131,15 @@ pnpm db:migrate:local    # wrangler d1 migrations apply --local
 - When unsure about a requirement, ask one concise question instead of guessing.
 - Commit message style: `phase-N: short description`.
 
+## Superpowers skills
+
+This project uses the Superpowers skills. This file and the current task prompt take priority over any skill's default workflow. If a skill conflicts with them, follow AGENTS.md and the prompt, and tell me about the conflict.
+- Brainstorming: do not run it for work already covered by doc/ROADMAP.md, doc/PLAN.md or the task prompt (the written plan is the design). Use it only for new ideas outside the roadmap, asking one question at a time.
+- Plans and specs: the short plan I ask for in each prompt is the plan. Do not write separate plan, spec or design files into the repo unless I ask. If I do, put them in doc/specs/.
+- Worktrees: work in the repo folder on the task branch. Create temporary git worktrees only when a task asks for them, and remove them afterwards.
+- Finishing a branch: never choose merge, PR, keep or discard on your own. Follow the task prompt: merge only when it authorizes the merge; otherwise commit, push the branch and stop. Never delete branches or worktrees outside the task.
+- Keep using verification before completion (real command output), systematic debugging, TDD for logic, and one fresh reviewer sub-agent per phase. Do not launch more sub-agents than needed.
+
 ## Cloudflare access (test account only)
 
 You may use Wrangler against the Cloudflare TEST account only, to debug and verify the deployed test shop (Worker `bdcommerce-test`, database `bdcommerce-db`, bucket `bdcommerce-images`).

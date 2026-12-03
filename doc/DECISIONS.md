@@ -225,7 +225,8 @@ At the end of every phase, the agent appends its rulings here under a new headin
 - `doc/CUSTOMIZE.md` separates owner settings from developer changes: config vs settings, themes/sections, catalog/presets, delivery/payments/fraud, accounts, SEO, local development, and free-tier choices.
 - `doc/OWNER-GUIDE.en.md` and `doc/OWNER-GUIDE.bn.md` cover first deploy, setup wizard, admin, orders/payments, delivery/courier, optional UddoktaPay/accounts, images/domain/cache, free-tier limits, backups, a smoke test, and troubleshooting. They link to `doc/ACCOUNTS.md` for Google/Resend setup.
 - `scripts/setup.sh` is the optional CLI path (install, build, `pnpm run deploy`). `scripts/sync-upstream.sh` merges the template into a fork after checking for local changes. Neither writes resource IDs or secrets. Both are syntax-checked and documented; they were not run against a new account in this session.
-- No application behaviour changed. Typecheck, tests, and build pass; the fresh-account fork-and-connect test remains the one launch check requiring a new Cloudflare account. The demo-image/geo-refresh/sitemap-purge/OG-JPEG/screen-reader items remain in BACKLOG.
+- The owner guide now includes the manual screen-reader/keyboard checklist, and CUSTOMIZE documents the demo-image step and the pinned geo-dataset refresh/license. Those three Phase 10 backlog items are closed; sitemap purge/index and JPEG OG variants remain deferred.
+- No application behaviour changed. Typecheck, tests, and build pass; the fresh-account fork-and-connect test remains the one launch check requiring a new Cloudflare account.
 
 ## Phase 10A — load tests (throwaway only)
 

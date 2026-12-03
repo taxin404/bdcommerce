@@ -131,7 +131,22 @@ Cloudflare → Workers & Pages → Worker → Metrics এবং D1 → Metrics-�
 ৯. UddoktaPay চালু থাকলে: sandbox pay, return, paid হওয়া; ভুল callback টেস্ট।
 ১০. `/api/health` ও Worker/D1 metrics দেখুন।
 
-## ১২. সমস্যা ও সমাধান
+## ১২. স্ক্রিন-রিডার ও কীবোর্ড চেকলিস্ট
+
+লঞ্চের আগে NVDA, VoiceOver বা TalkBack দিয়ে এবং শুধু কীবোর্ড দিয়ে দোকানটি চালিয়ে দেখুন:
+
+- Header, search, product card, variant, cart, checkout ও admin form-এ Tab করুন।
+  Focus সবসময় দেখা যাবে এবং আটকে যাবে না।
+- পণ্যের নাম, দাম, স্টক ও form error announce হয়; mini-cart ও tracking/order result
+  live region ব্যবহার করে।
+- Add-to-cart ও ভাষা পরিবর্তন announce হয়; ছবির alt ঠিক আছে বা decorative।
+- Checkout error announce হয় এবং প্রথম ভুল field-এ focus যায়।
+- থিমে colour contrast ঠিক আছে; স্টক/পেমেন্ট অবস্থা শুধু রঙের উপর নির্ভর করে না।
+- ২০০% zoom-এ admin order/product/settings ব্যবহারযোগ্য।
+
+স্বয়ংক্রিয় ৩৭৫ px Chromium টেস্ট আসল স্ক্রিন-রিডার টেস্টের বিকল্প নয়।
+
+## ১৩. সমস্যা ও সমাধান
 
 | সমস্যা | সমাধান |
 |---|---|

@@ -141,7 +141,25 @@ and D1 → Metrics for the real numbers.
    try an invalid/mismatched callback.
 10. Check `/api/health` and the Worker/D1 metrics.
 
-## 12. Troubleshooting
+## 12. Screen-reader and keyboard checklist
+
+Before launch, ask someone to try the shop with a screen reader (NVDA, VoiceOver,
+or TalkBack) and a keyboard only:
+
+- Tab through the header, search, product cards, variant selector, cart, checkout,
+  and admin forms. Focus is always visible and never traps.
+- Product names, prices, stock state, and form errors are announced; the mini-cart
+  and tracking/order results use live regions.
+- Add-to-cart and language changes are announced; images have useful alt text or are
+  decorative.
+- Checkout errors are announced and the first invalid field is focused.
+- Colour contrast remains readable in the chosen theme; do not rely on colour alone
+  for stock/payment status.
+- The admin order, product, and settings screens are usable at 200% zoom.
+
+The automated 375 px Chromium pass does not replace a real screen-reader test.
+
+## 13. Troubleshooting
 
 | Problem | What to do |
 |---|---|

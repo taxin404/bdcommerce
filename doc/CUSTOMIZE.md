@@ -60,6 +60,11 @@ To add a theme preset:
   and never overwrite an existing owner product.
 - Keep a product at `track_stock = 1` unless it is made to order; stock is decremented
   atomically at checkout.
+- The demo seed has no images. Upload images from the product editor after applying a
+  preset; see the owner guide.
+- Bangladesh geo data is regenerated with `node scripts/generate-bd-geo.mjs` from the
+  pinned MIT `nuhil/bangladesh-geocode` dataset. The source, commit, license, and
+  copyright notice stay in `src/data/bd-geo.LICENSE`; keep them visible in forks.
 
 ## Delivery, payments, and fraud
 

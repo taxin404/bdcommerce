@@ -51,7 +51,7 @@ The current order of work is in doc/ROADMAP.md (Phase 8 is split into 8A launch-
 - Document the geo dataset refresh step and keep its source/license notice visible to forks.
 
 ## Phase 8C (optional customer accounts) — deferred follow-ups
-- Verify Google OAuth end to end with a real production Google Cloud client and the exact redirect URI; verify Resend delivery from a verified domain. Local tests mock both providers.
+- Google OAuth is verified end to end on `bdcommerce-test` with a real Web OAuth client; keep the redirect URI registered. Verify Resend delivery from a verified domain when a key/sender is available; local tests mock it.
 - Customer sessions are stateless, so sign-out clears only the current browser. Add a server-side revocation/version mechanism if account theft or forced logout becomes a requirement.
 - Saved addresses are free-text for division/district/upazila. Add the same `bd-geo` validation/cascading selects used by checkout before relying on them for delivery.
 - Checkout prefills the default address but does not save a new checkout address to the account. Add an optional "save this address" flow.

@@ -42,3 +42,9 @@ The current order of work is in doc/ROADMAP.md (Phase 8 is split into 8A launch-
 ## Phase 10 (packaging)
 - The seed has no demo images. Add demo images or document the admin upload step in the owner guide.
 - Document the geo dataset refresh step and keep its source/license notice visible to forks.
+
+## Phase 10A (load tests) — deferred follow-ups
+- The per-IP fraud limit (50 orders/24 h) is not atomic across isolates. A 1,000-VU spike created 100 orders from one IP before `countRecentIpOrders` caught up; the first checkout-race attempt then saw 429 on all 120 requests. Add an atomic D1 guard or a stricter pre-check, while keeping the CGNAT trade-off in mind.
+- Checkout-only CPU time measured p50 5.236 ms / p99 63.329 ms in the 128-request race window, with no CPU-limit errors. The throwaway account's plan was not verified; if it is Workers Free, 63.329 ms exceeds the 10 ms CPU ceiling. Verify the plan/metric, then profile cold-isolate checkout crypto/Zod/HMAC work and consider a cheaper request hash or lazy order-token creation.
+- k6 v1.4.2's end-of-test summary omitted p99 even with a p99 threshold. Main-run p99 in the report is sampled from `wrangler tail` (2%) and race p99 is bounded by the observed maximum. Add a raw JSON output or custom summary if exact p99 is needed for every run.
+- The request/row extrapolation excludes browser image requests. Measure a real-browser session with and without `R2_PUBLIC_URL` before using the table for an owner-facing capacity claim.

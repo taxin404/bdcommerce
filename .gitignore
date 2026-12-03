@@ -27,6 +27,10 @@ pnpm-debug.log*
 # test output
 coverage/
 
+# load-test scratch output (raw results and generated seed)
+loadtest/.tmp/
+loadtest/results/
+
 # local seed data
 seed.sql
 

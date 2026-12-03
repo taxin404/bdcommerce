@@ -6,6 +6,7 @@ import { loadConfigFromRows, loadConfigWithRows } from '../../lib/config';
 import { formatDhakaDateTime } from '../../lib/datetime';
 import { t } from '../../lib/i18n';
 import { resolveLocale } from '../../lib/locale';
+import { readCustomerSession } from '../../lib/customer-auth';
 import { formatBdt, toBanglaDigits } from '../../lib/money';
 import {
   orderCookieName,
@@ -100,7 +101,21 @@ if (!unavailable) {
     } catch {
       unavailable = true;
     }
-  } else if (!rateLimited && isValidPhone(phoneInput)) {
+  } else {
+    const customerSession = await readCustomerSession(Astro.request, env).catch(() => null);
+    if (customerSession) {
+      try {
+        const order = await findOrderByNumber(db, number);
+        if (order && order.customer_id === customerSession.id) {
+          result = { order, items: await listOrderItems(db, order.id) };
+        }
+      } catch {
+        unavailable = true;
+      }
+    }
+  }
+
+  if (!result && !tokenValid && !rateLimited && isValidPhone(phoneInput)) {
     const normalizedPhone = normalizePhone(phoneInput);
     if (normalizedPhone) {
       try {

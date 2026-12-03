@@ -276,6 +276,32 @@ const pagesSchema = z.object({
   returns: staticPageSchema,
 });
 
+const accountsSchema = z
+  .object({
+    enabled: z.boolean().default(false),
+    google_client_id: z
+      .string()
+      .trim()
+      .max(200)
+      .refine(
+        (value) =>
+          value === '' ||
+          /^[A-Za-z0-9_-]+\.apps\.googleusercontent\.com$/.test(value),
+        'Expected a Google OAuth client ID',
+      )
+      .default(''),
+    magic_link_enabled: z.boolean().default(false),
+    email_from: z
+      .string()
+      .trim()
+      .max(200)
+      .refine(
+        (value) => value === '' || z.email().safeParse(value).success,
+        'Expected an email address',
+      )
+      .default(''),
+  });
+
 const imagesSchema = z.object({
   address: imageAddressSchema.default(''),
 });
@@ -294,6 +320,7 @@ export const siteConfigSchema = z.object({
   features: featuresSchema,
   shipping: shippingSchema,
   payments: paymentsSchema,
+  accounts: accountsSchema,
   images: imagesSchema,
   inventory: inventorySchema,
   social: socialSchema,
@@ -334,6 +361,9 @@ function normalizeLegacyBase(base: SiteConfig): Record<string, unknown> {
   const raw = base as unknown as Record<string, unknown>;
   return {
     ...raw,
+    accounts: isPlainObject(raw.accounts)
+      ? raw.accounts
+      : { enabled: false, google_client_id: '', magic_link_enabled: false, email_from: '' },
     images: isPlainObject(raw.images) ? raw.images : { address: '' },
     inventory: isPlainObject(raw.inventory)
       ? raw.inventory

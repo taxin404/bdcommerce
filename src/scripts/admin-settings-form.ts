@@ -94,6 +94,10 @@
       'images.address': 'input[name=image_address]',
       'payments.uddoktapay.api_url': 'input[name=uddoktapay_api_url]',
       'payments.uddoktapay.enabled': '#uddoktapay-enabled',
+      'accounts.enabled': '#accounts-enabled',
+      'accounts.google_client_id': 'input[name=google_client_id]',
+      'accounts.magic_link_enabled': '#magic-link-enabled',
+      'accounts.email_from': 'input[name=account_email_from]',
       'inventory.lowStockThreshold': 'input[name=low_stock_threshold]',
       'contact.phone': 'input[name=contact_phone]',
       'contact.email': 'input[name=contact_email]',
@@ -522,6 +526,16 @@
       images: { address: value('image_address') },
       inventory: {
         lowStockThreshold: Number(value('low_stock_threshold')) || 5,
+      },
+      accounts: {
+        enabled:
+          (document.getElementById('accounts-enabled') as HTMLInputElement | null)?.checked ??
+          false,
+        google_client_id: value('google_client_id'),
+        magic_link_enabled:
+          (document.getElementById('magic-link-enabled') as HTMLInputElement | null)?.checked ??
+          false,
+        email_from: value('account_email_from'),
       },
       payments: {
         cod: {

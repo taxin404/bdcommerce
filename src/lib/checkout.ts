@@ -75,6 +75,7 @@ export async function createCheckoutOrder(input: {
   number: string;
   requestHash: string;
   paymentMethod?: 'cod' | 'bkash' | 'nagad' | 'uddoktapay';
+  customerId?: number | null;
   paymentStatus?: 'unpaid' | 'pending_verification';
   paymentSender?: string | null;
   paymentTrxId?: string | null;
@@ -164,11 +165,11 @@ export async function createCheckoutOrder(input: {
              number, status, customer_name, phone, email, division, district, upazila,
              address, note, subtotal, discount, shipping_fee, total, coupon_code,
              payment_method, payment_status, payment_trx_id, payment_sender, courier,
-             consignment_id, tracking_code, ip_hash, idempotency_key, request_hash,
-             created_at, updated_at
+             consignment_id, tracking_code, ip_hash, idempotency_key, customer_id,
+             request_hash, created_at, updated_at
            ) VALUES (
              ?, 'pending', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?,
-             ?, ?, ?, ?, NULL, NULL, NULL, ?, ?, ?, ?, ?
+             ?, ?, ?, ?, NULL, NULL, NULL, ?, ?, ?, ?, ?, ?
            )`,
         )
         .bind(
@@ -192,6 +193,7 @@ export async function createCheckoutOrder(input: {
           paymentSender,
           ipHash,
           idempotencyKey,
+          input.customerId ?? null,
           input.requestHash,
           now,
           now,

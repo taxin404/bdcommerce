@@ -7,6 +7,7 @@ import {
   text,
   uniqueIndex,
 } from 'drizzle-orm/sqlite-core';
+import { customers } from './accounts';
 
 export const orders = sqliteTable(
   'orders',
@@ -52,6 +53,9 @@ export const orders = sqliteTable(
     courierClaimedAt: text('courier_claimed_at'),
     ipHash: text('ip_hash'),
     idempotencyKey: text('idempotency_key').unique(),
+    customerId: integer('customer_id').references(() => customers.id, {
+      onDelete: 'set null',
+    }),
     requestHash: text('request_hash'),
     createdAt: text('created_at').notNull(),
     updatedAt: text('updated_at').notNull(),
@@ -77,6 +81,11 @@ export const orders = sqliteTable(
       desc(table.id),
     ),
     index('idx_orders_ip_created').on(table.ipHash, table.createdAt),
+    index('idx_orders_customer_created').on(
+      table.customerId,
+      desc(table.createdAt),
+      desc(table.id),
+    ),
     index('idx_orders_payment_trx').on(table.paymentMethod, table.paymentTrxId),
     index('idx_orders_payment_trx_global').on(table.paymentTrxId),
     uniqueIndex('idx_orders_payment_invoice').on(table.paymentInvoiceId),

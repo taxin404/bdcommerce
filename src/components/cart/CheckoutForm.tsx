@@ -41,6 +41,15 @@ interface Props {
   couponsEnabled: boolean;
   social: SiteConfig['social'];
   contact: SiteConfig['contact'];
+  account?: {
+    name: string;
+    email: string;
+    phone: string;
+    division: string;
+    district: string;
+    upazila: string;
+    address: string;
+  } | null;
 }
 
 interface AppliedCoupon {
@@ -82,6 +91,7 @@ export default function CheckoutForm({
   couponsEnabled,
   social,
   contact,
+  account,
 }: Props) {
   const [lines, setLines] = useState<StoredCartLine[]>([]);
   const [ready, setReady] = useState(false);
@@ -90,15 +100,15 @@ export default function CheckoutForm({
   const [priceError, setPriceError] = useState<string | null>(null);
   const [priceTick, setPriceTick] = useState(0);
   const [form, setForm] = useState<CheckoutFormValues>({
-    name: '',
-    phone: '',
-    email: '',
-    address: '',
+    name: account?.name ?? '',
+    phone: account?.phone ?? '',
+    email: account?.email ?? '',
+    address: account?.address ?? '',
     note: '',
   });
-  const [divisionName, setDivisionName] = useState('');
-  const [districtName, setDistrictName] = useState('');
-  const [upazilaName, setUpazilaName] = useState('');
+  const [divisionName, setDivisionName] = useState(account?.division ?? '');
+  const [districtName, setDistrictName] = useState(account?.district ?? '');
+  const [upazilaName, setUpazilaName] = useState(account?.upazila ?? '');
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [fallback, setFallback] = useState<FallbackLinks | null>(null);

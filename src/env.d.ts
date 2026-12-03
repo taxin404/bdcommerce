@@ -7,6 +7,10 @@ interface Env {
   TURNSTILE_SECRET_KEY?: string;
   /** Optional UddoktaPay API key. Checkout is hidden unless this and the panel URL are set. */
   UDDOKTAPAY_API_KEY?: string;
+  /** Optional Google OAuth client secret. Customer sign-in is hidden unless this and the client id are set. */
+  GOOGLE_CLIENT_SECRET?: string;
+  /** Optional Resend API key for email magic links. */
+  RESEND_API_KEY?: string;
   /** Optional Steadfast API key. Courier buttons are hidden unless both keys are set. */
   STEADFAST_API_KEY?: string;
   /** Optional Steadfast secret key. Courier buttons are hidden unless both keys are set. */
@@ -32,6 +36,10 @@ declare namespace Cloudflare {
     TURNSTILE_SECRET_KEY?: string;
     /** Optional UddoktaPay API key. Checkout is hidden unless this and the panel URL are set. */
     UDDOKTAPAY_API_KEY?: string;
+    /** Optional Google OAuth client secret. Customer sign-in is hidden unless this and the client id are set. */
+    GOOGLE_CLIENT_SECRET?: string;
+    /** Optional Resend API key for email magic links. */
+    RESEND_API_KEY?: string;
     /** Optional Steadfast API key. Courier buttons are hidden unless both keys are set. */
     STEADFAST_API_KEY?: string;
     /** Optional Steadfast secret key. Courier buttons are hidden unless both keys are set. */

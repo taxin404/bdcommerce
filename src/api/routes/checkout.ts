@@ -1,6 +1,7 @@
 import { zValidator } from '@hono/zod-validator';
 import { Hono } from 'hono';
 import { parseCookieHeader } from '../../lib/auth';
+import { readCustomerSession } from '../../lib/customer-auth';
 import { sendCapiPurchase } from '../../lib/capi';
 import { createCheckoutOrder, type CheckoutLineSnapshot } from '../../lib/checkout';
 import { loadConfigFromRows, type SiteConfig } from '../../lib/config';
@@ -109,6 +110,7 @@ checkoutRoutes.post(
       note: input.customer.note,
     };
 
+    const customerSession = await readCustomerSession(c.req.raw, c.env).catch(() => null);
     const paymentMethod = input.payment_method;
     const manualWallet = paymentMethod === 'bkash' || paymentMethod === 'nagad';
     const paymentSender = manualWallet
@@ -384,6 +386,7 @@ checkoutRoutes.post(
         paymentTrxId,
         couponCode: priced.coupon?.code ?? null,
         ipHash,
+        customerId: config.accounts.enabled ? (customerSession?.id ?? null) : null,
         now,
       });
 

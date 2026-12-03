@@ -38,6 +38,12 @@ const config = {
     nagad: { enabled: false, number: '', type: 'personal', qr: '' },
     uddoktapay: { enabled: false, api_url: '' },
   },
+  accounts: {
+    enabled: false,
+    google_client_id: '',
+    magic_link_enabled: false,
+    email_from: '',
+  },
   images: { address: '' },
   inventory: { lowStockThreshold: 5 },
   social: { facebook: '', messenger: '', whatsapp: '', instagram: '' },

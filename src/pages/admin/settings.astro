@@ -370,6 +370,44 @@ const settingsMessagesJson = JSON.stringify(buildSettingsMessages(locale)).repla
     </section>
 
     <section class="rounded-xl bg-white p-4 shadow-sm">
+      <h2 class="text-lg font-semibold">{t(locale, 'admin.settings.accounts')}</h2>
+      <p class="mt-1 text-sm text-slate-500">{t(locale, 'admin.settings.accountsHint')}</p>
+      <div class="mt-3 space-y-3">
+        <label class="flex items-center gap-2 text-sm font-medium">
+          <input id="accounts-enabled" type="checkbox" checked={config.accounts.enabled} />
+          <span>{t(locale, 'admin.settings.accountsEnabled')}</span>
+        </label>
+        <label class="block text-sm">
+          <span class={fieldLabel}>{t(locale, 'admin.settings.googleClientId')}</span>
+          <input
+            name="google_client_id"
+            value={config.accounts.google_client_id}
+            class={inputClass}
+            placeholder="1234567890-abc.apps.googleusercontent.com"
+          />
+        </label>
+        <label class="flex items-center gap-2 text-sm font-medium">
+          <input
+            id="magic-link-enabled"
+            type="checkbox"
+            checked={config.accounts.magic_link_enabled}
+          />
+          <span>{t(locale, 'admin.settings.magicLinkEnabled')}</span>
+        </label>
+        <label class="block text-sm">
+          <span class={fieldLabel}>{t(locale, 'admin.settings.accountEmailFrom')}</span>
+          <input
+            name="account_email_from"
+            type="email"
+            value={config.accounts.email_from}
+            class={inputClass}
+            placeholder="shop@example.com"
+          />
+        </label>
+      </div>
+    </section>
+
+    <section class="rounded-xl bg-white p-4 shadow-sm">
       <h2 class="text-lg font-semibold">{t(locale, 'admin.settings.fraud')}</h2>
       <p class="mt-1 text-sm text-slate-500">{t(locale, 'admin.settings.fraudHint')}</p>
       <div class="mt-3 space-y-3">

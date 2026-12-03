@@ -50,6 +50,15 @@ The current order of work is in doc/ROADMAP.md (Phase 8 is split into 8A launch-
 - The seed has no demo images. Add demo images or document the admin upload step in the owner guide.
 - Document the geo dataset refresh step and keep its source/license notice visible to forks.
 
+## Phase 8C (optional customer accounts) — deferred follow-ups
+- Verify Google OAuth end to end with a real production Google Cloud client and the exact redirect URI; verify Resend delivery from a verified domain. Local tests mock both providers.
+- Customer sessions are stateless, so sign-out clears only the current browser. Add a server-side revocation/version mechanism if account theft or forced logout becomes a requirement.
+- Saved addresses are free-text for division/district/upazila. Add the same `bd-geo` validation/cascading selects used by checkout before relying on them for delivery.
+- Checkout prefills the default address but does not save a new checkout address to the account. Add an optional "save this address" flow.
+- Add account deletion/data export and a retention policy; currently customer/order/address rows are kept indefinitely.
+- Email login tokens are cleaned up best-effort on new requests. Add a bounded cleanup job or admin action if the table grows.
+- Add a Google OIDC nonce as well as state if the OAuth client is ever used for high-assurance identity.
+
 ## Phase 10A (load tests) — deferred follow-ups
 - The per-IP fraud limit (50 orders/24 h) is not atomic across isolates. A 1,000-VU spike created 100 orders from one IP before `countRecentIpOrders` caught up; the first checkout-race attempt then saw 429 on all 120 requests. Add an atomic D1 guard or a stricter pre-check, while keeping the CGNAT trade-off in mind.
 - Checkout-only CPU time measured p50 5.236 ms / p99 63.329 ms in the 128-request race window, with no CPU-limit errors. The throwaway account's plan was not verified; if it is Workers Free, 63.329 ms exceeds the 10 ms CPU ceiling. Verify the plan/metric, then profile cold-isolate checkout crypto/Zod/HMAC work and consider a cheaper request hash or lazy order-token creation.

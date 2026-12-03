@@ -1,0 +1,270 @@
+---
+import { env } from 'cloudflare:workers';
+import StorefrontLayout from '../../layouts/StorefrontLayout.astro';
+import { loadConfig } from '../../lib/config';
+import { readCustomerSession } from '../../lib/customer-auth';
+import { getCustomerById, listAddresses, listCustomerOrders } from '../../lib/customers';
+import { formatDhakaDateTime } from '../../lib/datetime';
+import { t } from '../../lib/i18n';
+import { resolveLocale } from '../../lib/locale';
+import { formatBdt } from '../../lib/money';
+
+const requested = Astro.url.searchParams.get('lang');
+if (requested === 'bn' || requested === 'en') {
+  Astro.cookies.set('locale', requested, {
+    path: '/',
+    sameSite: 'lax',
+    secure: Astro.url.protocol === 'https:',
+    maxAge: 60 * 60 * 24 * 365,
+  });
+}
+
+const config = await loadConfig(env.DB);
+if (!config.accounts.enabled) return Astro.rewrite('/404');
+const locale = resolveLocale(
+  config.locale.default,
+  config.locale.available,
+  requested,
+  Astro.cookies.get('locale')?.value,
+);
+const session = await readCustomerSession(Astro.request, env);
+if (!session) return Astro.redirect('/account/login?next=/account');
+const customer = await getCustomerById(env.DB, session.id);
+if (!customer) {
+  Astro.cookies.set('bd_customer', '', { path: '/', maxAge: 0 });
+  return Astro.redirect('/account/login');
+}
+
+const [orders, addresses] = await Promise.all([
+  listCustomerOrders(env.DB, customer.id),
+  listAddresses(env.DB, customer.id),
+]);
+Astro.response.headers.set('Cache-Control', 'no-store');
+const shopName = config.name[locale] || config.name.en;
+const money = (amount: number) =>
+  formatBdt(amount, {
+    locale,
+    symbol: config.currency.symbol,
+    bnDigits: config.currency.bnDigits,
+  });
+const statusKey = (status: string) => `order.status${status.charAt(0).toUpperCase()}${status.slice(1)}`;
+---
+
+<StorefrontLayout
+  title={`${t(locale, 'account.title')} · ${shopName}`}
+  locale={locale}
+  config={config}
+  noindex
+>
+  <div class="mx-auto max-w-3xl space-y-4">
+    <section class="card flex flex-wrap items-start justify-between gap-3 p-5">
+      <div>
+        <h1 class="text-xl font-semibold">{t(locale, 'account.title')}</h1>
+        <p class="mt-1 text-sm font-medium">{customer.name || customer.email}</p>
+        <p class="text-muted text-sm">{customer.email}</p>
+      </div>
+      <button
+        id="account-logout"
+        type="button"
+        class="rounded border border-slate-300 px-3 py-2 text-sm hover:bg-slate-50"
+        data-failed={t(locale, 'account.logoutFailed')}
+      >
+        {t(locale, 'account.signOut')}
+      </button>
+    </section>
+
+    <section class="card p-5">
+      <h2 class="text-lg font-semibold">{t(locale, 'account.orders')}</h2>
+      {orders.length === 0 ? (
+        <p class="text-muted mt-2 text-sm">{t(locale, 'account.noOrders')}</p>
+      ) : (
+        <ul class="mt-3 divide-y divide-[var(--color-border)]">
+          {orders.map((order) => (
+            <li class="flex flex-wrap items-center justify-between gap-2 py-3 text-sm">
+              <span>
+                <a href={`/order/${encodeURIComponent(order.number)}`} class="font-mono font-medium underline">{order.number}</a>
+                <span class="text-muted block text-xs">
+                  {formatDhakaDateTime(order.created_at, locale)} · {t(locale, statusKey(order.status))}
+                </span>
+              </span>
+              <span class="text-right">
+                <span class="block font-medium">{money(order.total)}</span>
+                <span class="text-muted block text-xs">
+                  {t(locale, `order.payment${order.payment_status === 'pending_verification' ? 'PendingVerification' : order.payment_status.charAt(0).toUpperCase() + order.payment_status.slice(1)}`)}
+                </span>
+              </span>
+            </li>
+          ))}
+        </ul>
+      )}
+
+      <form
+        id="account-claim-form"
+        class="mt-5 grid gap-2 rounded border border-[var(--color-border)] p-3 sm:grid-cols-[1fr_1fr_auto]"
+        data-ok={t(locale, 'account.claimOk')}
+        data-failed={t(locale, 'account.claimFailed')}
+        data-other={t(locale, 'account.otherCustomer')}
+        data-working={t(locale, 'account.working')}
+      >
+        <label class="text-sm">
+          <span class="mb-1 block font-medium">{t(locale, 'account.orderNumber')}</span>
+          <input name="order_number" required class="w-full rounded border border-[var(--color-border)] bg-[var(--color-surface)] px-3 py-2 text-sm" />
+        </label>
+        <label class="text-sm">
+          <span class="mb-1 block font-medium">{t(locale, 'account.phone')}</span>
+          <input name="phone" type="tel" required class="w-full rounded border border-[var(--color-border)] bg-[var(--color-surface)] px-3 py-2 text-sm" />
+        </label>
+        <div class="flex items-end">
+          <button type="submit" class="btn-primary px-4 py-2 text-sm">{t(locale, 'account.claim')}</button>
+        </div>
+        <p id="account-claim-status" class="hidden text-sm sm:col-span-3" aria-live="polite"></p>
+      </form>
+      <p class="text-muted mt-2 text-xs">{t(locale, 'account.claimHint')}</p>
+    </section>
+
+    <section class="card p-5">
+      <h2 class="text-lg font-semibold">{t(locale, 'account.addresses')}</h2>
+      {addresses.length === 0 ? (
+        <p class="text-muted mt-2 text-sm">{t(locale, 'account.noAddresses')}</p>
+      ) : (
+        <ul class="mt-3 space-y-2">
+          {addresses.map((address) => (
+            <li class="flex flex-wrap items-start justify-between gap-2 rounded border border-[var(--color-border)] p-3 text-sm">
+              <span>
+                <span class="font-medium">{address.label || address.name}</span>
+                {address.is_default ? <span class="ml-2 rounded bg-emerald-100 px-1.5 py-0.5 text-xs text-emerald-900">{t(locale, 'account.default')}</span> : null}
+                <span class="text-muted mt-1 block">{address.name} · {address.phone}</span>
+                <span class="text-muted block">{[address.address, address.upazila, address.district, address.division].filter(Boolean).join(', ')}</span>
+              </span>
+              <button
+                type="button"
+                class="js-address-delete rounded border border-rose-300 px-2 py-1 text-xs text-rose-700"
+                data-id={address.id}
+                data-failed={t(locale, 'account.addressDeleteFailed')}
+              >
+                {t(locale, 'common.delete')}
+              </button>
+            </li>
+          ))}
+        </ul>
+      )}
+
+      <form
+        id="account-address-form"
+        class="mt-5 grid gap-2 sm:grid-cols-2"
+        data-ok={t(locale, 'account.addressAdded')}
+        data-failed={t(locale, 'account.addressFailed')}
+        data-working={t(locale, 'account.working')}
+      >
+        <input name="label" placeholder={t(locale, 'account.label')} class="rounded border border-[var(--color-border)] bg-[var(--color-surface)] px-3 py-2 text-sm" />
+        <input name="name" required placeholder={t(locale, 'checkout.name')} class="rounded border border-[var(--color-border)] bg-[var(--color-surface)] px-3 py-2 text-sm" />
+        <input name="phone" type="tel" required placeholder={t(locale, 'checkout.phone')} class="rounded border border-[var(--color-border)] bg-[var(--color-surface)] px-3 py-2 text-sm" />
+        <input name="division" placeholder={t(locale, 'checkout.division')} class="rounded border border-[var(--color-border)] bg-[var(--color-surface)] px-3 py-2 text-sm" />
+        <input name="district" placeholder={t(locale, 'checkout.district')} class="rounded border border-[var(--color-border)] bg-[var(--color-surface)] px-3 py-2 text-sm" />
+        <input name="upazila" placeholder={t(locale, 'checkout.upazila')} class="rounded border border-[var(--color-border)] bg-[var(--color-surface)] px-3 py-2 text-sm" />
+        <input name="address" required placeholder={t(locale, 'checkout.address')} class="rounded border border-[var(--color-border)] bg-[var(--color-surface)] px-3 py-2 text-sm sm:col-span-2" />
+        <label class="flex items-center gap-2 text-sm">
+          <input name="is_default" type="checkbox" />
+          <span>{t(locale, 'account.makeDefault')}</span>
+        </label>
+        <div class="flex justify-end">
+          <button type="submit" class="btn-primary px-4 py-2 text-sm">{t(locale, 'account.addAddress')}</button>
+        </div>
+        <p id="account-address-status" class="hidden text-sm sm:col-span-2" aria-live="polite"></p>
+      </form>
+    </section>
+  </div>
+
+  <script>
+    const claimForm = document.getElementById('account-claim-form') as HTMLFormElement | null;
+    const claimStatus = document.getElementById('account-claim-status');
+    claimForm?.addEventListener('submit', async (event) => {
+      event.preventDefault();
+      if (!claimStatus) return;
+      claimStatus.className = 'text-sm text-slate-600 sm:col-span-3';
+      claimStatus.textContent = claimForm.dataset.working ?? '…';
+      const data = new FormData(claimForm);
+      try {
+        const response = await fetch('/api/account/claim', {
+          method: 'POST',
+          headers: { 'content-type': 'application/json' },
+          body: JSON.stringify({
+            order_number: data.get('order_number'),
+            phone: data.get('phone'),
+          }),
+        });
+        const payload = (await response.json().catch(() => null)) as { ok?: boolean; error?: { code?: string } } | null;
+        if (!response.ok || !payload?.ok) {
+          claimStatus.className = 'text-sm text-rose-700 sm:col-span-3';
+          claimStatus.textContent = payload?.error?.code === 'other_customer'
+            ? (claimForm.dataset.other ?? claimForm.dataset.failed ?? '')
+            : (claimForm.dataset.failed ?? '');
+          return;
+        }
+        window.location.reload();
+      } catch {
+        claimStatus.className = 'text-sm text-rose-700 sm:col-span-3';
+        claimStatus.textContent = claimForm.dataset.failed ?? '';
+      }
+    });
+
+    const addressForm = document.getElementById('account-address-form') as HTMLFormElement | null;
+    const addressStatus = document.getElementById('account-address-status');
+    addressForm?.addEventListener('submit', async (event) => {
+      event.preventDefault();
+      if (!addressStatus) return;
+      addressStatus.className = 'text-sm text-slate-600 sm:col-span-2';
+      addressStatus.textContent = addressForm.dataset.working ?? '…';
+      const data = new FormData(addressForm);
+      try {
+        const response = await fetch('/api/account/addresses', {
+          method: 'POST',
+          headers: { 'content-type': 'application/json' },
+          body: JSON.stringify({
+            label: data.get('label'),
+            name: data.get('name'),
+            phone: data.get('phone'),
+            division: data.get('division'),
+            district: data.get('district'),
+            upazila: data.get('upazila'),
+            address: data.get('address'),
+            is_default: data.get('is_default') === 'on',
+          }),
+        });
+        const payload = (await response.json().catch(() => null)) as { ok?: boolean } | null;
+        if (!response.ok || !payload?.ok) {
+          addressStatus.className = 'text-sm text-rose-700 sm:col-span-2';
+          addressStatus.textContent = addressForm.dataset.failed ?? '';
+          return;
+        }
+        window.location.reload();
+      } catch {
+        addressStatus.className = 'text-sm text-rose-700 sm:col-span-2';
+        addressStatus.textContent = addressForm.dataset.failed ?? '';
+      }
+    });
+
+    document.querySelectorAll<HTMLButtonElement>('.js-address-delete').forEach((button) => {
+      button.addEventListener('click', async () => {
+        button.disabled = true;
+        try {
+          const response = await fetch(`/api/account/addresses/${button.dataset.id}`, { method: 'DELETE' });
+          if (!response.ok) {
+            button.disabled = false;
+            window.alert(button.dataset.failed ?? '');
+            return;
+          }
+          window.location.reload();
+        } catch {
+          button.disabled = false;
+          window.alert(button.dataset.failed ?? '');
+        }
+      });
+    });
+
+    document.getElementById('account-logout')?.addEventListener('click', async () => {
+      await fetch('/api/account/logout', { method: 'POST' }).catch(() => undefined);
+      window.location.assign('/');
+    });
+  </script>
+</StorefrontLayout>

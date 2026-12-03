@@ -12,7 +12,8 @@
     "back": "ফিরে যান",
     "close": "বন্ধ করুন",
     "yes": "হ্যাঁ",
-    "no": "না"
+    "no": "না",
+    "delete": "মুছুন"
   },
   "errors": {
     "notFound": "পৃষ্ঠাটি পাওয়া যায়নি",
@@ -184,7 +185,9 @@
       "gateway_invoice_missing": "এখনো ইনভয়েস আইডি সেভ হয়নি। কাস্টমার গেটওয়ে থেকে ফিরলে বা ওয়েবহুক এলে সেটি সেভ হবে।",
       "uddoktapay_not_configured": "UddoktaPay কনফিগার করা নেই। UDDOKTAPAY_API_KEY ও প্যানেল URL সেট করুন।",
       "gateway_url": "ট্রেইলিং স্ল্যাশ ছাড়া পাবলিক https প্যানেল URL দিন।",
-      "gateway_api_url": "UddoktaPay-এর জন্য প্যানেল API URL দরকার।"
+      "gateway_api_url": "UddoktaPay-এর জন্য প্যানেল API URL দরকার।",
+      "google_client_id": "সঠিক Google OAuth client ID দিন।",
+      "email_from": "সঠিক ইমেইল ঠিকানা দিন।"
     },
     "reindex": {
       "action": "সার্চ ইনডেক্স নতুন করে তৈরি",
@@ -535,7 +538,13 @@
       "saveFailedServer": "সার্ভার সমস্যা, আবার চেষ্টা করুন।",
       "uddoktapay": "UddoktaPay",
       "uddoktapayUrl": "প্যানেল API URL",
-      "uddoktapayHint": "UDDOKTAPAY_API_KEY Worker সিক্রেট হিসেবে সেট করুন। URL অবশ্যই https হতে হবে। দুটোই না থাকলে চেকআউটে অপশন দেখাবে না।"
+      "uddoktapayHint": "UDDOKTAPAY_API_KEY Worker সিক্রেট হিসেবে সেট করুন। URL অবশ্যই https হতে হবে। দুটোই না থাকলে চেকআউটে অপশন দেখাবে না।",
+      "accounts": "কাস্টমার অ্যাকাউন্ট",
+      "accountsHint": "ঐচ্ছিক। Google সাইন-ইনের জন্য GOOGLE_CLIENT_SECRET, ইমেইল লিংকের জন্য RESEND_API_KEY দরকার। Redirect URI: /api/account/google/callback.",
+      "accountsEnabled": "কাস্টমার অ্যাকাউন্ট চালু করুন",
+      "googleClientId": "Google OAuth client ID",
+      "magicLinkEnabled": "ইমেইল ম্যাজিক লিংক চালু করুন",
+      "accountEmailFrom": "ম্যাজিক-লিংক প্রেরকের ঠিকানা"
     },
     "setup": {
       "title": "সেটআপ উইজার্ড",
@@ -853,5 +862,46 @@
     "moreProducts": "দোকান আবার চালু হলে আরও পণ্য দেখা যাবে।",
     "savedCatalog": "সংরক্ষিত ক্যাটালগ",
     "readOnly": "শুধু দেখার জন্য"
+  },
+  "account": {
+    "title": "আমার অ্যাকাউন্ট",
+    "signIn": "সাইন ইন",
+    "signInHint": "অর্ডার ও সংরক্ষিত ঠিকানা দেখতে সাইন ইন করুন। গেস্ট চেকআউট আগের মতোই থাকবে।",
+    "continueGoogle": "Google দিয়ে চালিয়ে যান",
+    "email": "ইমেইল ঠিকানা",
+    "sendLink": "সাইন-ইন লিংক ইমেইল করুন",
+    "emailSent": "ইনবক্সে সাইন-ইন লিংক দেখুন। ১৫ মিনিটে মেয়াদ শেষ হবে।",
+    "googleUnavailable": "এই দোকানে Google সাইন-ইন কনফিগার করা নেই।",
+    "googleFailed": "Google সাইন-ইন সম্পূর্ণ হয়নি। আবার চেষ্টা করুন।",
+    "emailInvalid": "সাইন-ইন লিংকটি সঠিক নয় বা মেয়াদ শেষ হয়েছে।",
+    "unavailable": "সাইন-ইন এখন সাময়িকভাবে unavailable।",
+    "notConfigured": "কাস্টমার অ্যাকাউন্ট এখনো কনফিগার করা হয়নি।",
+    "signOut": "সাইন আউট",
+    "logoutFailed": "সাইন আউট করা যায়নি। আবার চেষ্টা করুন।",
+    "orders": "আপনার অর্ডার",
+    "noOrders": "এই অ্যাকাউন্টে এখনো কোনো অর্ডার যুক্ত নেই।",
+    "claim": "অর্ডার যুক্ত করুন",
+    "claimOk": "অর্ডার যুক্ত হয়েছে।",
+    "claimFailed": "অর্ডারটি যুক্ত করা যায়নি। অর্ডার নম্বর ও ফোন যাচাই করুন।",
+    "claimHint": "চেকআউটে দেওয়া ফোন ও অর্ডার নম্বর দিয়ে পুরনো অর্ডার যুক্ত করুন। শুধু ফোন দিয়ে কখনো যুক্ত হবে না।",
+    "otherCustomer": "অর্ডারটি ইতিমধ্যে অন্য অ্যাকাউন্টে যুক্ত আছে।",
+    "orderNumber": "অর্ডার নম্বর",
+    "phone": "ফোন",
+    "addresses": "সংরক্ষিত ঠিকানা",
+    "noAddresses": "এখনো কোনো সংরক্ষিত ঠিকানা নেই।",
+    "default": "ডিফল্ট",
+    "addAddress": "ঠিকানা সংরক্ষণ করুন",
+    "addressAdded": "ঠিকানা সংরক্ষিত হয়েছে।",
+    "addressFailed": "ঠিকানাটি সংরক্ষণ করা যায়নি।",
+    "addressDeleteFailed": "ঠিকানাটি মুছে ফেলা যায়নি।",
+    "label": "লেবেল (বাসা, অফিস)",
+    "makeDefault": "ডিফল্ট করুন",
+    "working": "চলছে…",
+    "rateLimited": "অনেকবার চেষ্টা হয়েছে। পরে আবার চেষ্টা করুন।",
+    "emailFailed": "লিংক পাঠানো যায়নি। আবার চেষ্টা করুন।",
+    "emailSentShort": "ইনবক্সে সাইন-ইন লিংক দেখুন।",
+    "verifyTitle": "সাইন ইন",
+    "verifyText": "সাইন ইন সম্পূর্ণ করতে বোতামে ক্লিক করুন।",
+    "verifyButton": "সাইন ইন"
   }
 }

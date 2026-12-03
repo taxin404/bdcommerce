@@ -12,7 +12,8 @@
     "back": "Back",
     "close": "Close",
     "yes": "Yes",
-    "no": "No"
+    "no": "No",
+    "delete": "Delete"
   },
   "errors": {
     "notFound": "Page not found",
@@ -184,7 +185,9 @@
       "gateway_invoice_missing": "No invoice ID is stored yet. The customer must return from the gateway or the webhook must arrive first.",
       "uddoktapay_not_configured": "UddoktaPay is not configured. Set UDDOKTAPAY_API_KEY and the panel URL.",
       "gateway_url": "Use a public https panel URL without a trailing slash.",
-      "gateway_api_url": "UddoktaPay needs the panel API URL."
+      "gateway_api_url": "UddoktaPay needs the panel API URL.",
+      "google_client_id": "Enter a valid Google OAuth client ID.",
+      "email_from": "Enter a valid email address."
     },
     "reindex": {
       "action": "Reindex search",
@@ -535,7 +538,13 @@
       "saveFailedServer": "Server error, please try again.",
       "uddoktapay": "UddoktaPay",
       "uddoktapayUrl": "Panel API URL",
-      "uddoktapayHint": "Set UDDOKTAPAY_API_KEY as a Worker secret. The URL must be https. The checkout option stays hidden until both are present."
+      "uddoktapayHint": "Set UDDOKTAPAY_API_KEY as a Worker secret. The URL must be https. The checkout option stays hidden until both are present.",
+      "accounts": "Customer accounts",
+      "accountsHint": "Optional. Google sign-in needs GOOGLE_CLIENT_SECRET; email links need RESEND_API_KEY. The redirect URI is /api/account/google/callback.",
+      "accountsEnabled": "Enable customer accounts",
+      "googleClientId": "Google OAuth client ID",
+      "magicLinkEnabled": "Enable email magic links",
+      "accountEmailFrom": "Magic-link from address"
     },
     "setup": {
       "title": "Setup wizard",
@@ -853,5 +862,46 @@
     "moreProducts": "More products are available when the shop reconnects.",
     "savedCatalog": "Saved catalog",
     "readOnly": "Read-only view"
+  },
+  "account": {
+    "title": "My account",
+    "signIn": "Sign in",
+    "signInHint": "Sign in to see your orders and saved addresses. Guest checkout stays available.",
+    "continueGoogle": "Continue with Google",
+    "email": "Email address",
+    "sendLink": "Email me a sign-in link",
+    "emailSent": "Check your inbox for the sign-in link. It expires in 15 minutes.",
+    "googleUnavailable": "Google sign-in is not configured for this shop.",
+    "googleFailed": "Google sign-in did not complete. Try again.",
+    "emailInvalid": "That sign-in link is invalid or has expired.",
+    "unavailable": "Sign-in is temporarily unavailable.",
+    "notConfigured": "Customer accounts are not configured yet.",
+    "signOut": "Sign out",
+    "logoutFailed": "Could not sign out. Try again.",
+    "orders": "Your orders",
+    "noOrders": "No orders are linked to this account yet.",
+    "claim": "Link order",
+    "claimOk": "Order linked.",
+    "claimFailed": "Could not link that order. Check the order number and phone.",
+    "claimHint": "Link a past order with its order number and the phone used at checkout. Phone alone is never enough.",
+    "otherCustomer": "That order is already linked to another account.",
+    "orderNumber": "Order number",
+    "phone": "Phone",
+    "addresses": "Saved addresses",
+    "noAddresses": "No saved addresses yet.",
+    "default": "Default",
+    "addAddress": "Save address",
+    "addressAdded": "Address saved.",
+    "addressFailed": "Could not save that address.",
+    "addressDeleteFailed": "Could not delete that address.",
+    "label": "Label (Home, Office)",
+    "makeDefault": "Make default",
+    "working": "Working…",
+    "rateLimited": "Too many attempts. Try again later.",
+    "emailFailed": "Could not send the link. Try again.",
+    "emailSentShort": "Check your inbox for the sign-in link.",
+    "verifyTitle": "Sign in",
+    "verifyText": "Click the button to finish signing in.",
+    "verifyButton": "Sign in"
   }
 }

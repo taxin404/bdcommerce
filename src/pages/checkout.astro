@@ -9,6 +9,8 @@ import { countRoundTrips, logQueryCount } from '../lib/query-log';
 import { loadConfig } from '../lib/config';
 import { readTurnstileConfig } from '../lib/turnstile';
 import { isUddoktaPayConfigured } from '../lib/uddoktapay';
+import { readCustomerSession } from '../lib/customer-auth';
+import { getCustomerById, getDefaultAddress } from '../lib/customers';
 
 const requested = Astro.url.searchParams.get('lang');
 if (requested === 'bn' || requested === 'en') {
@@ -34,6 +36,24 @@ logQueryCount('checkout-page', count());
 
 Astro.response.headers.set('Cache-Control', 'no-store');
 const turnstile = readTurnstileConfig(env);
+const customerSession = await readCustomerSession(Astro.request, env).catch(() => null);
+const customer = customerSession ? await getCustomerById(env.DB, customerSession.id).catch(() => null) : null;
+const savedAddress =
+  customer && config.accounts.enabled
+    ? await getDefaultAddress(env.DB, customer.id).catch(() => null)
+    : null;
+const account =
+  customer && config.accounts.enabled
+    ? {
+        name: savedAddress?.name || customer.name || '',
+        email: customer.email,
+        phone: savedAddress?.phone || '',
+        division: savedAddress?.division || '',
+        district: savedAddress?.district || '',
+        upazila: savedAddress?.upazila || '',
+        address: savedAddress?.address || '',
+      }
+    : null;
 const checkoutPayments = {
   ...config.payments,
   uddoktapay: {
@@ -76,5 +96,6 @@ const paymentNotice = {
     couponsEnabled={config.features.coupons}
     social={config.social}
     contact={config.contact}
+    account={account}
   />
 </StorefrontLayout>

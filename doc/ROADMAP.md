@@ -74,7 +74,8 @@ Delivered: official `checkout-v2`/`verify-payment` client, settings-gated checko
 - Stock policy for abandoned gateway orders (simplest free mechanism, approved in the plan step).
 - Unknown to confirm before launch: where the shop owner's UddoktaPay panel runs and what it costs (it may not be free), and current terms for business use of personal wallets.
 
-### 8C. Optional customer accounts (off by default)
+### 8C. Optional customer accounts (off by default) — DONE (branch `phase-8c`, awaiting review/merge)
+Delivered: Google sign-in, Resend magic links, stateless signed-cookie sessions, order history/claims, saved addresses, checkout prefill, settings UI, migration 0013, and tests. Live provider verification remains in BACKLOG.
 - Google sign-in first (owner supplies their own Google Cloud OAuth client; app must be "In production"), then email magic links via a free-tier email service.
 - No passwords. Signed-cookie sessions, no D1 writes per request. Order history and saved addresses.
 - Never link past orders by phone number alone: only orders placed while signed in, or claimed with order number + phone.

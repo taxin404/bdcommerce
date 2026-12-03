@@ -22,6 +22,15 @@ ADMIN_PASSPHRASE=
 # the browser. The sandbox key/URL are for testing only.
 # UDDOKTAPAY_API_KEY=
 
+# Optional. Customer accounts are off unless enabled in Admin > Settings.
+# Google sign-in needs the OAuth client id in settings and this secret. The
+# redirect URI is https://<your-shop-domain>/api/account/google/callback and
+# the Google OAuth app must be in production for outside users.
+# GOOGLE_CLIENT_SECRET=
+# Optional. Email magic links use Resend (free tier). Set the from address in
+# Admin > Settings; it must be a verified Resend sender.
+# RESEND_API_KEY=
+
 # Optional. Steadfast courier integration. Leave both commented out or blank to
 # hide every courier button; checkout and the admin order page keep working
 # normally.

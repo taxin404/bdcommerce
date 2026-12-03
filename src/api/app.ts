@@ -4,6 +4,7 @@ import { openD1Circuit } from '../lib/d1-breaker';
 import { isD1Unavailable } from '../lib/db-errors';
 import { TimeoutError } from '../lib/timeout';
 import type { AdminEnv } from './middleware/admin';
+import { accountRoutes } from './routes/account';
 import { adminRoutes } from './routes/admin';
 import { cartRoutes } from './routes/cart';
 import { checkoutRoutes } from './routes/checkout';
@@ -51,12 +52,19 @@ app.use('/api/uddoktapay/*', async (c, next) => {
   c.header('X-Content-Type-Options', 'nosniff');
 });
 
+app.use('/api/account/*', async (c, next) => {
+  await next();
+  c.header('Cache-Control', 'no-store');
+  c.header('X-Content-Type-Options', 'nosniff');
+});
+
 app.route('/api', healthRoutes);
 app.route('/api', cartRoutes);
 app.route('/api', checkoutRoutes);
 app.route('/api', couponRoutes);
 app.route('/api', trackRoutes);
 app.route('/api', orderLookupRoutes);
+app.route('/api/account', accountRoutes);
 app.route('/api/uddoktapay', uddoktapayRoutes);
 
 app.use('/api/admin/*', async (c, next) => {

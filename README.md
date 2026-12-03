@@ -7,16 +7,19 @@
 > Updates come from GitHub's **Sync fork → Update branch**, which triggers a new Cloudflare deploy. Back up your database first. See [Updating](#updating) for details.
 >
 > A [one-click button](#alternative-one-click-button-creates-a-separate-copy-no-sync-fork) remains available until this flow is tested end to end. It creates a separate copy of the repository, so **Sync fork does not apply** to it.
+>
+> Owner guides: [English](doc/OWNER-GUIDE.en.md) · [বাংলা](doc/OWNER-GUIDE.bn.md). Developer customization: [doc/CUSTOMIZE.md](doc/CUSTOMIZE.md). Optional accounts: [doc/ACCOUNTS.md](doc/ACCOUNTS.md).
 
 A free-tier, config-driven e-commerce template for small Bangladeshi businesses.
 Built with Astro SSR, Hono, D1, and R2 on Cloudflare Workers. It is built for the
 way Bangladeshi shops sell: guest checkout with a phone number, cash on delivery,
 manual bKash/Nagad payments, Bangla and English, and delivery by district.
 
-**Status:** Phases 0–8B are merged. Phase 9 (page cache, public snapshot, degraded
-browsing, fail-soft external calls, and the query/admin-filter audit) is implemented
-on the `phase-9` branch and is ready for review; it is not merged yet. The order of
-the remaining work is in [`doc/ROADMAP.md`](doc/ROADMAP.md).
+**Status:** Phases 0–9, 8P (optional UddoktaPay), 8C (optional customer accounts),
+and 10A/10B (load tests, packaging, docs) are implemented across phase branches;
+review/merge into `main` is the owner's step. The remaining launch check is the
+fresh-account fork-and-connect test. The order of work is in
+[`doc/ROADMAP.md`](doc/ROADMAP.md).
 
 ## What it does today
 
@@ -24,14 +27,14 @@ the remaining work is in [`doc/ROADMAP.md`](doc/ROADMAP.md).
   full-text search (English and Bangla), product pages with variants, cart, and
   checkout. Bangla and English, mobile first, four theme presets.
 - **Checkout:** guest checkout with name, phone, and a division → district →
-  upazila address. Cash on delivery or manual bKash/Nagad. Order confirmation and
-  tracking by order number plus phone.
+  upazila address. Cash on delivery, manual bKash/Nagad, or optional verified
+  UddoktaPay. Order confirmation and tracking by order number plus phone.
 - **Admin (`/admin`):** setup wizard, products with variants and images,
   categories, orders with a status flow, invoice and packing slip, dashboard,
   coupons, blocklist, and a settings page that changes the shop without a redeploy.
 - **Fraud controls:** order limits per phone and per network, a blocklist,
-  advance payment for flagged phones, duplicate-TrxID rejection, and optional
-  Cloudflare Turnstile.
+  advance payment for flagged phones, duplicate-TrxID rejection (global across
+  payment methods), and optional Cloudflare Turnstile.
 - **Courier (optional):** send confirmed orders to Steadfast from the admin.
 - **Resilience basics:** atomic stock handling, idempotent checkout, and a
   messenger/phone fallback if the database is unavailable.
@@ -47,8 +50,14 @@ the remaining work is in [`doc/ROADMAP.md`](doc/ROADMAP.md).
   InitiateCheckout and Purchase, plus an optional server-side Conversions API
   that never blocks checkout.
 - **Content and customers:** editable About/Delivery/Returns pages, a "My orders"
-  page that remembers order numbers on this device, and a signed-cookie order
-  confirmation.
+  page that remembers order numbers on this device, a signed-cookie order
+  confirmation, and optional customer accounts (Google sign-in, Resend magic links,
+  order history/claims, saved addresses).
+- **Optional UddoktaPay:** server-side `checkout-v2` / `verify-payment`, pending
+  orders, admin re-check, amount/order/invoice matching, and unique invoices.
+- **Measured load tests:** k6 browse/spike/cache/checkout-race scripts and the
+  free-tier measurements are in [`loadtest/README.md`](loadtest/README.md) and
+  [`doc/DECISIONS.md`](doc/DECISIONS.md).
 - **Accessibility and themes:** WCAG AA contrast tests for every preset,
   `color-scheme`, labelled controls, live regions, and Bangla digits in admin
   counts.
@@ -63,6 +72,10 @@ The template is not "finished" until this checklist is done (details in
       finish the setup wizard.
 - [ ] Verify the Steadfast integration with real merchant credentials. It has only
       been tested against a stand-in, not the live service.
+- [ ] If UddoktaPay is enabled, complete a real sandbox payment, return, webhook,
+      and admin re-check; abandoned orders reserve stock until cancelled.
+- [ ] If accounts are enabled, verify Google sign-in with the exact production
+      redirect URI and a verified Resend sender/domain for magic links.
 - [ ] Set a strong `ADMIN_PASSPHRASE` (16+ random characters).
 - [ ] Review the delivery zones and the district → zone mapping in Admin → Settings.
 - [ ] Decide whether Turnstile is enabled, and review the fraud limits.
@@ -378,8 +391,12 @@ social settings, so the customer can still send the order manually.
   merchant wallets, an optional QR image you upload, and a clear notice that the
   order is not confirmed until verified.
 - **Duplicate TrxIDs** are rejected, so one payment cannot pay for two orders.
-- There is no automatic payment verification yet. Payment gateway support is planned
-  as an optional adapter (see `doc/ROADMAP.md`).
+- **UddoktaPay (optional):** add `UDDOKTAPAY_API_KEY` as a Worker secret, put the
+  panel URL in Settings, and enable it. The customer is redirected to the gateway;
+  the Worker marks the order paid only after verifying `COMPLETED`, the amount,
+  the order number, and the invoice. A return/webhook is required. Abandoned
+  gateway orders keep stock reserved until the owner cancels them. Live sandbox
+  verification remains on the launch checklist.
 
 ### Fraud controls
 
@@ -422,6 +439,17 @@ Siteverify 5xx/429/network outage fails open so a Cloudflare incident cannot
 take checkout down. If the widget script cannot load, the checkout page shows a
 retry button and the messenger/phone fallback.
 
+## Customer accounts (optional)
+
+Customer accounts are off by default; guest checkout stays the default. With a
+Google Web OAuth client (`GOOGLE_CLIENT_SECRET` + client ID in Settings) and/or a
+verified Resend sender (`RESEND_API_KEY` + from address in Settings), customers can
+sign in without passwords, see orders placed while signed in, claim past orders with
+the order number + phone, and save addresses used to prefill checkout. Sessions are
+stateless signed cookies; no D1 read/write is needed per request. Account pages are
+`noindex`/`no-store`, skip the Pixel, and send `Referrer-Policy: no-referrer`.
+Setup: [`doc/ACCOUNTS.md`](doc/ACCOUNTS.md).
+
 ## Themes, accessibility and home sections
 
 Set `theme.preset` to `clean`, `bold`, `soft`, or `dark` (in `site.config.ts` or in
@@ -463,6 +491,8 @@ page (for example `[queries] home: 4`, `shop: 3`, `product: 4`, `checkout: 4`).
 | `pnpm db:migrate:remote` | Apply migrations to the deployed database (remote) |
 | `pnpm run deploy` | Workers Builds deploy command: check the D1 database, apply migrations, and deploy the Worker (use `run`; plain `pnpm deploy` is a different pnpm command) |
 | `node scripts/generate-bd-geo.mjs` | Regenerate `src/data/bd-geo.json` from the upstream dataset |
+| `bash scripts/setup.sh` | Optional CLI path: install, build, deploy, and migrate (the dashboard fork-and-connect path is recommended) |
+| `bash scripts/sync-upstream.sh` | Merge template updates into a fork, keeping its resource IDs and config |
 
 ## Secrets and optional settings
 
@@ -480,6 +510,9 @@ random per-install salt stored in the D1 `settings` table, so there is no separa
 | `TURNSTILE_SITE_KEY`, `TURNSTILE_SECRET_KEY` | No | Bot protection at checkout; enforced only when both are set |
 | `STEADFAST_API_KEY`, `STEADFAST_SECRET_KEY` | No | Courier panel in the admin; hidden when not set |
 | `FB_CAPI_ACCESS_TOKEN` | No | Optional server-side Meta Purchase events; leave unset to run only the browser Pixel |
+| `UDDOKTAPAY_API_KEY` | No | Optional UddoktaPay gateway; hidden until the panel URL and key are set |
+| `GOOGLE_CLIENT_SECRET` | No | Optional Google customer sign-in; needs the client ID in Settings |
+| `RESEND_API_KEY` | No | Optional email magic links; needs a verified from address in Settings |
 | `R2_PUBLIC_URL` | No | Serve images straight from R2 (the Admin → Settings image address takes priority) |
 
 To add an optional secret to a deployed shop, use Worker → Settings → Variables and
@@ -495,6 +528,9 @@ issues, commits, or chat.
 | `STEADFAST_API_KEY` / `STEADFAST_SECRET_KEY` | secrets | Courier send/refresh buttons appear on the order page | Every courier button is hidden |
 | `FB_CAPI_ACCESS_TOKEN` | secret | Server-side Meta Purchase events (Conversions API) are sent from the Worker | Only the browser Pixel runs |
 | `FB_CAPI_TEST_EVENT_CODE` | secret | Server events appear in Meta's Test Events tool (testing only) | Real events only |
+| `UDDOKTAPAY_API_KEY` | secret | UddoktaPay checkout can be enabled with a panel URL | Gateway checkout is hidden |
+| `GOOGLE_CLIENT_SECRET` | secret | Google sign-in can be enabled with a client ID | Google sign-in is hidden |
+| `RESEND_API_KEY` | secret | Email magic links can be enabled with a from address | Email sign-in is hidden |
 | `R2_PUBLIC_URL` | variable | Images load straight from public R2 (r2.dev or a custom domain) | Images stream through the Worker `/img/*` route |
 
 **Facebook data and consent:** the Meta Pixel runs only when you enter a Pixel ID
@@ -531,6 +567,14 @@ custom image domain) is the main way to keep requests off the Worker. Worker cod
 must not create random values or do async work in the global scope; Cloudflare
 rejects that when deployed even though it works locally.
 
+**Measured baseline (Phase 10A):** the main mixed run used 40,968 Worker requests,
+230,260 D1 rows read, 1,800 rows written, and CPU p50 0.743 ms / p99 9.184 ms on the
+test account. The 1,000-VU spike held p95 at 249 ms; the checkout race produced
+exactly 5 orders for a stock-5 product and one order for 20 repeated idempotency
+keys. These limits are shared by the whole Cloudflare account, not per Worker or
+database. Full method and caveats: [`loadtest/README.md`](loadtest/README.md) and
+`doc/DECISIONS.md`.
+
 ## Project documents
 
 | File | Purpose |
@@ -541,3 +585,8 @@ rejects that when deployed even though it works locally.
 | [`doc/DECISIONS.md`](doc/DECISIONS.md) | Choices made during the build |
 | [`doc/BACKLOG.md`](doc/BACKLOG.md) | Deferred items, tagged by phase |
 | [`doc/IDEAS.md`](doc/IDEAS.md) | Ideas that are not scheduled yet |
+| [`doc/CUSTOMIZE.md`](doc/CUSTOMIZE.md) | Developer customization: config, themes, sections, catalog, payments |
+| [`doc/OWNER-GUIDE.en.md`](doc/OWNER-GUIDE.en.md) | Owner guide in English |
+| [`doc/OWNER-GUIDE.bn.md`](doc/OWNER-GUIDE.bn.md) | মালিকের গাইড (বাংলা) |
+| [`doc/ACCOUNTS.md`](doc/ACCOUNTS.md) | Optional Google/Resend customer-account setup |
+| [`loadtest/README.md`](loadtest/README.md) | k6 scenarios, safety rules, and measured results |

@@ -47,8 +47,13 @@ The current order of work is in doc/ROADMAP.md (Phase 8 is split into 8A launch-
 - The admin Worker-image banner still reads the `images` setting on every admin page when `R2_PUBLIC_URL` is unset (one extra row read). Consolidate/cache it in Phase 10.
 
 ## Phase 10 (packaging)
+- Run the fork-and-connect flow on a genuinely fresh Cloudflare account: fork, import, first provision, add `ADMIN_PASSPHRASE`, finish the setup wizard. The code is ready but this account-level test was not possible here.
 - The seed has no demo images. Add demo images or document the admin upload step in the owner guide.
 - Document the geo dataset refresh step and keep its source/license notice visible to forks.
+- The sitemap is HTTP-cached for one hour and admin edits do not purge it; add an explicit purge if owners need immediate updates.
+- The sitemap is capped at 5,000 product URLs; add a sitemap index for larger catalogs.
+- Product OG images are WebP; add a JPEG variant for scrapers that reject WebP, and verify with Facebook/WhatsApp.
+- Add the manual screen-reader checklist to the owner guide; the automated 375 px pass is not a screen-reader test.
 
 ## Phase 8C (optional customer accounts) — deferred follow-ups
 - Google OAuth and Resend delivery are verified end to end on `bdcommerce-test`; Resend currently uses `onboarding@resend.dev`, which only sends to the Resend account owner. Verify a sending domain and change the from address before enabling magic links for arbitrary customers.

@@ -82,7 +82,9 @@ Delivered: Google sign-in, Resend magic links, stateless signed-cookie sessions,
 - Owner guide covers the Google Cloud setup in Bangla and English.
 
 ### 10. Load test, packaging, docs
-k6 load tests against a staging deployment only, README, owner guide (Bangla and English), docs/CUSTOMIZE, fork-and-connect test on a fresh account.
+**10A load tests — DONE (branch `phase-10a`)**: k6 browse/spike/cache/checkout-race, throwaway D1 seed, measured free-tier usage, and cleanup.
+**10B packaging/docs — DONE (branch `phase-10b`, awaiting review/merge)**: README refresh, `doc/CUSTOMIZE.md`, English/Bangla owner guides, `scripts/setup.sh`, `scripts/sync-upstream.sh`, and the optional account/payment setup links.
+**Remaining launch check:** fork-and-connect on a fresh account (needs the owner’s new account), plus the real credentials checks in the launch checklist.
 
 ## Before any real shop goes live (checklist)
 - [ ] After deploying Phase 9, save Settings once (or another admin form) and confirm a `snapshot/catalog-*` object exists in R2, so degraded browsing works before the first incident.

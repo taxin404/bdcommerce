@@ -1,5 +1,6 @@
 import { Hono } from 'hono';
 import { isValidImageKey } from '../../lib/image';
+import { withR2Timeout } from '../../lib/timeout';
 
 export const imageRoutes = new Hono<{ Bindings: Env }>();
 
@@ -14,7 +15,16 @@ imageRoutes.get('/*', async (c) => {
 
   if (!isValidImageKey(key)) return c.text('Not found', 404);
 
-  const object = await c.env.IMAGES.get(key);
+  let object: Awaited<ReturnType<Env['IMAGES']['get']>>;
+  try {
+    object = await withR2Timeout(c.env.IMAGES.get(key), 'R2 image read');
+  } catch {
+    return c.text('Image unavailable', 503, {
+      'Retry-After': '30',
+      'Cache-Control': 'no-store',
+      'X-Content-Type-Options': 'nosniff',
+    });
+  }
   if (!object) return c.text('Not found', 404);
 
   const etag = object.httpEtag;

@@ -9,6 +9,7 @@ import { imageVariantKey } from '../../lib/image';
 import { deleteProductFts, syncProductFts } from '../../lib/search';
 import { buildFtsQuery } from '../../lib/search';
 import { slugify } from '../../lib/slug';
+import { withR2Timeout } from '../../lib/timeout';
 import {
   idParamSchema,
   productInputSchema,
@@ -614,7 +615,9 @@ adminProductRoutes.delete(
     }
 
     await deleteProductFts(c.env.DB, id);
-    if (keys.length) await c.env.IMAGES.delete(keys);
+    if (keys.length) {
+      await withR2Timeout(c.env.IMAGES.delete(keys), 'R2 product image delete');
+    }
 
     return c.json({ ok: true, data: null });
   },

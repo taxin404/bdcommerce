@@ -159,6 +159,23 @@ describe('Steadfast courier adapter', () => {
     await expect(courier?.createParcel(parcelInput)).rejects.toMatchObject({ code: 'timeout' });
   });
 
+  it('reports a stalled response body as a timeout, not an invalid response', async () => {
+    const fetcher = ((_input: RequestInfo | URL, init?: RequestInit) =>
+      Promise.resolve({
+        ok: true,
+        status: 200,
+        json: () =>
+          new Promise((_resolve, reject) => {
+            init?.signal?.addEventListener('abort', () =>
+              reject(new DOMException('Aborted', 'AbortError')),
+            );
+          }),
+      } as Response)) as typeof fetch;
+
+    const courier = createSteadfastCourier(env(), { fetcher, timeoutMs: 5 });
+    await expect(courier?.createParcel(parcelInput)).rejects.toMatchObject({ code: 'timeout' });
+  });
+
   it('reports a network failure as unavailable', async () => {
     const fetcher = vi.fn(async () => {
       throw new TypeError('Failed to fetch');

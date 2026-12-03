@@ -13,10 +13,10 @@ Built with Astro SSR, Hono, D1, and R2 on Cloudflare Workers. It is built for th
 way Bangladeshi shops sell: guest checkout with a phone number, cash on delivery,
 manual bKash/Nagad payments, Bangla and English, and delivery by district.
 
-**Status:** Phases 0–8B are complete (catalog, admin, checkout, orders, payments,
-coupons, courier, fraud controls, launch-critical settings, SEO, Facebook, static
-pages, My orders, and accessibility). The order of the remaining work is in
-[`doc/ROADMAP.md`](doc/ROADMAP.md).
+**Status:** Phases 0–8B are merged. Phase 9 (page cache, public snapshot, degraded
+browsing, fail-soft external calls, and the query/admin-filter audit) is implemented
+on the `phase-9` branch and is ready for review; it is not merged yet. The order of
+the remaining work is in [`doc/ROADMAP.md`](doc/ROADMAP.md).
 
 ## What it does today
 
@@ -35,6 +35,12 @@ pages, My orders, and accessibility). The order of the remaining work is in
 - **Courier (optional):** send confirmed orders to Steadfast from the admin.
 - **Resilience basics:** atomic stock handling, idempotent checkout, and a
   messenger/phone fallback if the database is unavailable.
+- **Page cache and degraded browsing:** anonymous home, shop, product, and static
+  pages use a short cache (60 s fresh + 2 min stale) that is language-aware and
+  never stores admin, cart, checkout, order, or `Set-Cookie` responses. A public
+  catalog snapshot in R2 keeps those pages readable while D1 is unavailable
+  (the breaker retries every 30 s), with ordering paused and Messenger/WhatsApp/
+  phone links shown.
 - **SEO and sharing:** canonical and hreflang links, noindex rules for filtered
   shop URLs, Open Graph/Twitter cards, `sitemap.xml`, and `robots.txt`.
 - **Facebook (optional):** Meta Pixel with ViewContent, AddToCart,
@@ -103,12 +109,12 @@ GitHub Sync fork is the update path for forks; there is no linked upstream remot
 
 ## Alternative: one-click button (creates a separate copy, no Sync fork)
 
-[![Deploy to Cloudflare](https://deploy.workers.cloudflare.com/button)](https://deploy.workers.cloudflare.com/?url=https://github.com/taxin-404/bdcommerce)
+[![Deploy to Cloudflare](https://deploy.workers.cloudflare.com/button)](https://deploy.workers.cloudflare.com/?url=https://github.com/taxin404/bdcommerce)
 
 Clicking the button makes a separate copy of this repository in your GitHub account and deploys it. It asks for `ADMIN_PASSPHRASE`. It is **not a linked fork**, so GitHub's **Sync fork** does not apply. To update that copy, add the template as a git remote and merge manually:
 
 ```bash
-git remote add upstream https://github.com/taxin-404/bdcommerce.git   # first time only
+git remote add upstream https://github.com/taxin404/bdcommerce.git   # first time only
 git fetch upstream
 git merge upstream/main
 git push
@@ -233,6 +239,47 @@ Worker request budget.
 - `/p/[slug]` — image gallery, variant selector, stock state, and JSON-LD Product data
 - `/cart`, `/checkout` — cart and checkout
 - `/order/[number]`, `/track` — order confirmation and tracking
+
+### Caching and degraded mode
+
+- Anonymous `GET /`, `/shop`, `/p/<slug>`, and `/page/<slug>` responses are cached
+  for **60 seconds fresh** and may be served stale for another **2 minutes** while
+  one background request refreshes them. The key includes the host, path, normalized
+  query, and resolved language (the `locale` cookie; `?lang=` requests bypass
+  the cache because they set that cookie), so a Bangla page is never served to
+  an English visitor. Shop keys use an allowlist (`q`, `category`, `sort`,
+  `featured`, `cursor`); tracking/click-id parameters and query strings on
+  other pages are ignored, so ad clicks and bots cannot flood the cache.
+- `/admin`, `/api`, `/cart`, `/checkout`, `/order*`, `/orders`, and `/track` are
+  never cached. Responses with `Set-Cookie`, `no-store`, a non-200 status, a
+  non-HTML body, or an admin session cookie are never stored.
+- The Cache API is used only on a custom domain. On `*.workers.dev` and localhost the
+  same rules use a small in-isolate memory cache, so caching is best-effort in
+  preview.
+- An admin product/category/settings/setup/preset/image save clears this isolate's
+  in-memory page cache and asks the Cache API to delete the home/shop/static keys.
+  Other isolates and product pages can show the previous page for up to 2 minutes;
+  the Settings page explains this window.
+- Every successful product/category/settings/setup/preset/image save also rewrites a **public-only catalog snapshot** in R2
+  (`snapshot/catalog-<random-id>.json`, id stored in `settings.snapshot_id`). It
+  contains only data the storefront already shows: shop name/theme, public contact
+  and social links, delivery zones/fees, wallet payment numbers, home sections,
+  active categories, and up to 400 active products / 3 MB. It never contains
+  fraud settings, tracking ids, secrets, or order/customer data.
+- If D1 fails, a per-isolate **30-second circuit breaker** serves home/shop/product/
+  static pages from that snapshot with a “browsing a saved copy” banner. Shop search
+  filters titles in memory. Cart/checkout/order/track show an ordering-paused page
+  with the saved Messenger/WhatsApp/phone links; admin shows a clear database-
+  unavailable notice. API routes return `503 { code: "db_unavailable" }`. Degraded
+  pages are `no-store`, so recovery is not delayed by the stale window.
+- The snapshot is created/refreshed by admin writes. It is capped at 400 products because
+  `waitUntil` extends execution time but its CPU still counts toward the Workers Free
+  limit (10 ms/request); the local 400-product build is p50 ~4.4 ms / p95 ~5.3 ms.
+  Admin pages show a warning when the snapshot is stale or the last rewrite failed.
+  After enabling Phase 9 on an
+  existing shop, save Settings once to create the first snapshot.
+- Development only: `SIMULATE_D1_FAILURE=1` in `.dev.vars` exercises the degraded
+  paths. It is ignored in production.
 - `/orders` — "My orders" saved on this device (phone check, no login)
 - `/page/[slug]` — editable About, Delivery and Returns pages
 - `/404` — friendly not-found page
@@ -473,10 +520,16 @@ in `site.config.ts` and the settings table so template updates merge cleanly.
 The default setup targets Cloudflare's free plan: 100,000 Worker requests/day and
 about 10 ms CPU per request, plus D1's daily row read/write limits. R2 storage has a
 free allowance but Cloudflare may require a payment method on the account. A custom
-domain is recommended before enabling edge caching (planned for Phase 9), because
-the Cache API may not store responses on `*.workers.dev`. Worker code must not
-create random values or do async work in the global scope; Cloudflare rejects that
-when deployed even though it works locally.
+domain is recommended before enabling the Cache API, because it may not store
+responses on `*.workers.dev` (those deployments use the smaller in-isolate memory
+cache instead).
+
+The page cache reduces **D1 reads and Worker CPU**, not the Worker request count:
+a cached page still invokes the Worker so it can check the cache, resolve the
+language, and return the response. Image traffic served directly from R2 (or a
+custom image domain) is the main way to keep requests off the Worker. Worker code
+must not create random values or do async work in the global scope; Cloudflare
+rejects that when deployed even though it works locally.
 
 ## Project documents
 

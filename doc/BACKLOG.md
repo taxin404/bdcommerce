@@ -18,10 +18,8 @@ The current order of work is in doc/ROADMAP.md (Phase 8 is split into 8A launch-
 - The image-address “Test” success path cannot be exercised locally because the setting rejects localhost; verify it once with a real public R2 URL before launch.
 
 ## Phase 8B (polish, SEO, reach) — deferred follow-ups
-- The sitemap is HTTP-cached for one hour and admin edits do not purge it. Add an explicit sitemap purge with the Phase 9 cache layer.
-- The sitemap category read is a bounded scan of the small categories table. Add an `(active, id)` index only if a shop grows a very large category tree.
+- The sitemap is HTTP-cached for one hour and admin edits do not purge it. Add an explicit sitemap purge in Phase 10 if owners need edits visible sooner.
 - The sitemap is capped at 5,000 product URLs. Add a sitemap index if a catalog can exceed that.
-- The sitemap lists active categories even when they currently have no active products. Filter thin/empty categories when a shop grows a deep category tree.
 - Uploaded product images are WebP, and the product OG image uses the WebP. Add a JPEG OG variant in the upload pipeline for scrapers that still reject WebP (Phase 10).
 - Conversions API matching passes `_fbp`/`_fbc` cookies only. Consider Meta's Parameter Builder if ad click-id attribution needs it.
 - The 375 px GUI pass is automated with Chromium, but not with a real screen reader; add a manual screen-reader checklist to the owner guide (Phase 10).
@@ -29,21 +27,17 @@ The current order of work is in doc/ROADMAP.md (Phase 8 is split into 8A launch-
 ## Phase 8P (UddoktaPay adapter) and 8C (optional accounts)
 - See doc/ROADMAP.md for the full requirements of both. They are optional features, off by default.
 
-## Phase 9 (caching, resilience)
-- The language cookie MUST be part of the cache key, otherwise a Bangla page can be served to an English visitor.
-- Home page queries sections that are not configured and re-parses `home_sections` on every request. Cache it.
-- FTS sync is a separate write sequence from the product batch. The admin "reindex search" action repairs drift. Consider including the FTS write in the batch.
-- FTS ranking and concurrent sync need a look during the query audit.
-- Parent-category price sorts use the `(status, price)` index instead of the category index because of the `IN (parent, children)` list. Re-check with a large catalog.
-- Categories with an inactive parent need a decision.
-- Consolidate the settings read with the cart/checkout first query; both pages currently make one settings round trip before the client re-prices.
-- The no-GET-writes test is file-level. Add a handler-level check so a future GET route cannot hide a write behind a shared helper.
-- When D1 fails before pricing, the fallback message lists only "the items in my cart" without names/prices. Show a cached/last-known summary if one is available.
-- The admin order list puts the phone filter in the GET URL (browser history, Referer, edge logs). Move filter state to POST/session or an opaque token if edge logs must be PII-free.
-- The legacy `idx_orders_status` / `idx_orders_phone` indexes are redundant after the Phase 5 composite keyset indexes. Remove them after confirming production plans.
-- The low-stock count reads every tracked variant at or below 5 before filtering the product state. Re-measure on a large catalog or maintain a counter.
-- Settings/coupon/preset admin writes do not purge a cached storefront yet because caching is not implemented. Add purge hooks when Phase 9 cache is added.
-- The admin Worker-image banner reads the `images` setting on every admin page when `R2_PUBLIC_URL` is unset (one extra row read). Consolidate it with the auth/settings read or cache the resolved image base.
+## Phase 9 (caching, resilience) — deferred follow-ups
+- The public snapshot is created/refreshed only by admin writes. On an existing deployment, save Settings once after enabling Phase 9; add an explicit admin "rebuild snapshot" action in Phase 10 if owners need it without editing content.
+- A seed or direct SQL bulk import does not rewrite the snapshot. Document/automate this in Phase 10.
+- Page-cache purge is best-effort per isolate; another edge location can show the previous page for up to the 2-minute stale window. Accepted for the free plan.
+- FTS ranking was not changed; only the delete+insert atomicity was fixed. Revisit ranking and concurrent sync under real search traffic.
+- Product/variant writes and the FTS sync are still separate transactions; a failed sync can leave a stale search row until the admin reindex action. Include the FTS row in the product batch in a future phase.
+- When D1 fails before pricing, the fallback message lists only "the items in my cart" without names/prices. Show a cached/last-known summary if it is worth the complexity.
+- The legacy `idx_orders_status` / `idx_orders_phone` indexes are deferred: negligible write cost; revisit with the payment_method migration.
+- The low-stock count reads every tracked variant at or below the threshold; measured 1,766 candidates on 5,000 synthetic products. Maintain a counter only if a real catalog makes it hot.
+- Parent-category price sorting uses the global `(status, price)` index and filters the category while walking it (no temp sort); re-check only if a very small category sits inside a very large active catalog.
+- The admin Worker-image banner still reads the `images` setting on every admin page when `R2_PUBLIC_URL` is unset (one extra row read). Consolidate/cache it in Phase 10.
 
 ## Phase 10 (packaging)
 - The seed has no demo images. Add demo images or document the admin upload step in the owner guide.

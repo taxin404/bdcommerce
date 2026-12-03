@@ -14,6 +14,7 @@
     "astro": "astro",
     "typecheck": "pnpm types && astro check",
     "test": "vitest run",
+    "bench:cpu": "BENCH=1 vitest run tests/lib/cpu-bench.test.ts",
     "types": "wrangler types",
     "db:generate": "drizzle-kit generate",
     "db:migrate:local": "wrangler d1 migrations apply DB --local",

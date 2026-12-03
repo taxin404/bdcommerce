@@ -181,6 +181,7 @@ export function insertProduct(
     title?: string;
     titleBn?: string | null;
     price: number;
+    categoryId?: number | null;
     trackStock?: boolean;
     status?: 'draft' | 'active' | 'archived';
     variants?: VariantFixture[];
@@ -191,13 +192,14 @@ export function insertProduct(
     .prepare(
       `INSERT INTO products (id, slug, title, title_bn, description, category_id, price,
          compare_at_price, status, track_stock, attributes, featured, created_at, updated_at)
-       VALUES (?, ?, ?, ?, NULL, NULL, ?, NULL, ?, ?, NULL, 0, ?, ?)`,
+       VALUES (?, ?, ?, ?, NULL, ?, ?, NULL, ?, ?, NULL, 0, ?, ?)`,
     )
     .run(
       product.id,
       product.slug ?? `product-${product.id}`,
       product.title ?? `Product ${product.id}`,
       product.titleBn ?? null,
+      product.categoryId ?? null,
       product.price,
       product.status ?? 'active',
       product.trackStock === false ? 0 : 1,

@@ -3,6 +3,7 @@ import '../styles/global.css';
 import { env } from 'cloudflare:workers';
 import { t } from '../lib/i18n';
 import { readImageAddress } from '../lib/image';
+import { readSnapshotStatus, SNAPSHOT_MAX_PRODUCTS } from '../lib/snapshot';
 import type { AdminLocale } from '../lib/admin-locale';
 
 interface Props {
@@ -26,6 +27,7 @@ const otherLocale: AdminLocale = locale === 'bn' ? 'en' : 'bn';
 const langHref = `${Astro.url.pathname}?lang=${otherLocale}`;
 const showR2Banner =
   !env.R2_PUBLIC_URL?.trim() && !(await readImageAddress(env.DB)).trim();
+const snapshotStatus = await readSnapshotStatus(env.DB).catch(() => null);
 
 const errorCodes = [
   'duplicateSku',
@@ -138,6 +140,17 @@ const navItems = [
         </button>
       </div>
     </header>
+
+    {
+      snapshotStatus?.stale && (
+        <div class="border-b border-amber-300 bg-amber-50 px-4 py-2 text-sm text-amber-900">
+          {t(locale, 'admin.snapshot.stale', { count: SNAPSHOT_MAX_PRODUCTS })}{' '}
+          <a href="/admin/settings" class="font-semibold underline">
+            {t(locale, 'admin.snapshot.openSettings')}
+          </a>
+        </div>
+      )
+    }
 
     {
       showR2Banner && (

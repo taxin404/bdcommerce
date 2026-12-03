@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import defaultConfig from '../../site.config';
+import { d1Identity } from './db-identity';
 
 export const localizedTextSchema = z.object({
   en: z.string(),
@@ -366,6 +367,44 @@ export interface SettingsRow {
   value: string;
 }
 
+export const CONFIG_CACHE_TTL_MS = 30_000;
+
+interface ConfigCacheEntry {
+  config: SiteConfig;
+  cachedAt: number;
+}
+
+// A parsed config is a pure function of the settings rows. Caching it per
+// isolate removes the Zod merge from every request; an admin settings write
+// invalidates the entry in the isolate that handled the write.
+const configCache = new WeakMap<object, ConfigCacheEntry>();
+
+export function getCachedConfig(
+  db: D1Database,
+  now: number = Date.now(),
+): SiteConfig | null {
+  const key = d1Identity(db);
+  const entry = configCache.get(key);
+  if (!entry) return null;
+  if (now - entry.cachedAt > CONFIG_CACHE_TTL_MS) {
+    configCache.delete(key);
+    return null;
+  }
+  return entry.config;
+}
+
+export function cacheConfig(
+  db: D1Database,
+  config: SiteConfig,
+  now: number = Date.now(),
+): void {
+  configCache.set(d1Identity(db), { config, cachedAt: now });
+}
+
+export function invalidateConfigCache(db: D1Database): void {
+  configCache.delete(d1Identity(db));
+}
+
 export async function loadConfigRows(db: D1Database): Promise<SettingsRow[]> {
   const { results } = await db
     .prepare('SELECT key, value FROM settings')
@@ -374,7 +413,12 @@ export async function loadConfigRows(db: D1Database): Promise<SettingsRow[]> {
 }
 
 export async function loadConfig(db: D1Database): Promise<SiteConfig> {
-  return loadConfigFromRows(await loadConfigRows(db));
+  const cached = getCachedConfig(db);
+  if (cached) return cached;
+
+  const config = loadConfigFromRows(await loadConfigRows(db));
+  cacheConfig(db, config);
+  return config;
 }
 
 /** One settings read for both the config and rows the caller also needs (salt). */

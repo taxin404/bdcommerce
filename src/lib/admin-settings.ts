@@ -14,6 +14,7 @@ import {
   parseHomeSections,
   type HomeSection,
 } from './sections';
+import { invalidateStorefrontCache } from './storefront';
 
 const editableConfigSchema = siteConfigSchema.pick({
   name: true,
@@ -165,6 +166,7 @@ export async function saveSettings(
   }
 
   if (statements.length) await db.batch(statements);
+  invalidateStorefrontCache(db);
 }
 
 /** Used by the setup wizard; all rows commit together. */
@@ -206,6 +208,7 @@ export async function completeSetup(
   );
 
   await db.batch(statements);
+  invalidateStorefrontCache(db);
 }
 
 export { setupSchema };

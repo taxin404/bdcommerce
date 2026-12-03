@@ -39,35 +39,41 @@ interface SearchableRow {
  * status filter. Missing products are removed.
  */
 export async function syncProductFts(db: D1Database, productId: number): Promise<void> {
-  await db.prepare('DELETE FROM product_fts WHERE rowid = ?').bind(productId).run();
-
   const product = await db
     .prepare(
       'SELECT slug, title, title_bn, description, description_bn FROM products WHERE id = ?',
     )
     .bind(productId)
     .first<SearchableRow>();
-  if (!product) return;
+
+  if (!product) {
+    await db.prepare('DELETE FROM product_fts WHERE rowid = ?').bind(productId).run();
+    return;
+  }
 
   const { results } = await db
     .prepare('SELECT sku, active FROM variants WHERE product_id = ?')
     .bind(productId)
     .all<SkuRow>();
 
-  await db
-    .prepare(
-      'INSERT INTO product_fts (rowid, title, title_bn, description, description_bn, skus, slug) VALUES (?, ?, ?, ?, ?, ?, ?)',
-    )
-    .bind(
-      productId,
-      product.title,
-      product.title_bn ?? '',
-      product.description ?? '',
-      product.description_bn ?? '',
-      ftsSkuText(results),
-      product.slug,
-    )
-    .run();
+  // Delete and insert in one batch: a failed index write must not leave the
+  // product missing from search until a manual reindex.
+  await db.batch([
+    db.prepare('DELETE FROM product_fts WHERE rowid = ?').bind(productId),
+    db
+      .prepare(
+        'INSERT INTO product_fts (rowid, title, title_bn, description, description_bn, skus, slug) VALUES (?, ?, ?, ?, ?, ?, ?)',
+      )
+      .bind(
+        productId,
+        product.title,
+        product.title_bn ?? '',
+        product.description ?? '',
+        product.description_bn ?? '',
+        ftsSkuText(results),
+        product.slug,
+      ),
+  ]);
 }
 
 export async function deleteProductFts(db: D1Database, productId: number): Promise<void> {

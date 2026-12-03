@@ -102,6 +102,21 @@ describe('Turnstile siteverify', () => {
     });
   });
 
+  it('fails open when Siteverify does not answer before the timeout', async () => {
+    const fetcher = vi.fn(
+      (_url: RequestInfo | URL, init?: RequestInit) =>
+        new Promise<Response>((_resolve, reject) => {
+          init?.signal?.addEventListener('abort', () =>
+            reject(new DOMException('Aborted', 'AbortError')),
+          );
+        }),
+    ) as unknown as typeof fetch;
+
+    expect(
+      await verifyTurnstile({ secretKey: 'secret', token: 't', fetcher, timeoutMs: 5 }),
+    ).toEqual({ ok: true, degraded: true });
+  });
+
   it('fails open on a network error', async () => {
     const networkError = vi.fn(async () => {
       throw new Error('network');

@@ -4,6 +4,7 @@ import { Hono } from 'hono';
 import { z } from 'zod';
 import { getDb } from '../../db/client';
 import { productImages } from '../../db/schema';
+import { withR2Timeout } from '../../lib/timeout';
 import {
   IMAGE_MAX_BYTES,
   IMAGE_SIZES,
@@ -96,12 +97,15 @@ adminImageRoutes.post('/upload', async (c) => {
 
   await Promise.all(
     IMAGE_SIZES.map((size) =>
-      c.env.IMAGES.put(imageVariantKey(baseKey, size), files[size], {
-        httpMetadata: {
-          contentType: 'image/webp',
-          cacheControl: 'public, max-age=31536000, immutable',
-        },
-      }),
+      withR2Timeout(
+        c.env.IMAGES.put(imageVariantKey(baseKey, size), files[size], {
+          httpMetadata: {
+            contentType: 'image/webp',
+            cacheControl: 'public, max-age=31536000, immutable',
+          },
+        }),
+        'R2 image upload',
+      ),
     ),
   );
 
@@ -125,9 +129,10 @@ adminImageRoutes.post('/upload', async (c) => {
       })
       .returning();
   } catch (error) {
-    await c.env.IMAGES.delete(
-      IMAGE_SIZES.map((size) => imageVariantKey(baseKey, size)),
-    );
+    await withR2Timeout(
+      c.env.IMAGES.delete(IMAGE_SIZES.map((size) => imageVariantKey(baseKey, size))),
+      'R2 image cleanup',
+    ).catch(() => undefined);
     throw error;
   }
 
@@ -163,8 +168,9 @@ adminImageRoutes.delete(
       );
     }
 
-    await c.env.IMAGES.delete(
-      IMAGE_SIZES.map((size) => imageVariantKey(image.r2Key, size)),
+    await withR2Timeout(
+      c.env.IMAGES.delete(IMAGE_SIZES.map((size) => imageVariantKey(image.r2Key, size))),
+      'R2 image delete',
     );
     await db.delete(productImages).where(eq(productImages.id, id));
 

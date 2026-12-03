@@ -1,5 +1,8 @@
 import { Hono } from 'hono';
 import { HTTPException } from 'hono/http-exception';
+import { openD1Circuit } from '../lib/d1-breaker';
+import { isD1Unavailable } from '../lib/db-errors';
+import { TimeoutError } from '../lib/timeout';
 import type { AdminEnv } from './middleware/admin';
 import { adminRoutes } from './routes/admin';
 import { cartRoutes } from './routes/cart';
@@ -67,6 +70,32 @@ app.onError((error, c) => {
     return c.json(
       { ok: false, error: { code, message: error.message || 'Request rejected' } },
       error.status,
+    );
+  }
+
+  if (error instanceof TimeoutError) {
+    return c.json(
+      {
+        ok: false,
+        error: {
+          code: 'storage_unavailable',
+          message: 'Storage is slow right now. Try again.',
+        },
+      },
+      503,
+      { 'Retry-After': '30' },
+    );
+  }
+
+  if (isD1Unavailable(error)) {
+    openD1Circuit();
+    return c.json(
+      {
+        ok: false,
+        error: { code: 'db_unavailable', message: 'The database is unavailable right now.' },
+      },
+      503,
+      { 'Retry-After': '30' },
     );
   }
 

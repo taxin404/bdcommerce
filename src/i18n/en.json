@@ -37,6 +37,10 @@
     "notConfigured": "ADMIN_PASSPHRASE is not set for this deployment.",
     "backToShop": "Back to shop",
     "r2Banner": "Images are served through the Worker. Set the image address (R2 public URL) in Settings to save Worker requests.",
+    "snapshot": {
+      "stale": "The offline catalog copy is out of date. Wait a moment and refresh after a save; if this stays visible, save again or reduce the catalog below {count} active products.",
+      "openSettings": "Open settings"
+    },
     "welcome": "Welcome back",
     "stats": {
       "products": "Products",
@@ -195,6 +199,7 @@
       "dateHint": "Filters use whole days in Asia/Dhaka.",
       "filter": "Filter",
       "clear": "Clear",
+      "clearPhone": "Clear phone filter",
       "newest": "Newest first",
       "next": "Older orders",
       "empty": "No orders match these filters.",
@@ -468,6 +473,7 @@
       "addSectionButton": "Add",
       "save": "Save settings",
       "saved": "Settings saved.",
+      "cacheHint": "The storefront cache is refreshed on this server immediately. Other edge locations show the previous page for up to 2 minutes.",
       "saveFailed": "Could not save the settings.",
       "sectionTypes": {
         "announcement": "Announcement",
@@ -793,5 +799,20 @@
     "rateLimited": "Too many tracking attempts. Please wait a minute and try again.",
     "found": "Order found",
     "updated": "Last updated"
+  },
+  "offline": {
+    "bannerTitle": "Browsing a saved copy",
+    "bannerText": "Our database is temporarily unavailable. You can browse the shop, but new orders are paused.",
+    "retry": "Try again",
+    "orderTitle": "Ordering is paused",
+    "orderText": "Our database is temporarily unavailable, so we cannot take a new order right now. Message or call us and we will confirm your order manually.",
+    "adminTitle": "Database unavailable",
+    "adminText": "The admin panel cannot load or save anything while the database is unavailable. This page recovers automatically; try again in a minute.",
+    "noSnapshotTitle": "The shop is temporarily unavailable",
+    "noSnapshotText": "We could not load the saved catalog. Please try again in a moment.",
+    "productMissing": "This product is not in the saved catalog.",
+    "moreProducts": "More products are available when the shop reconnects.",
+    "savedCatalog": "Saved catalog",
+    "readOnly": "Read-only view"
   }
 }

@@ -228,6 +228,32 @@ describe('UddoktaPay order verification', () => {
     db.close();
   });
 
+  it('never flips a refunded order back to paid', async () => {
+    const db = gatewayOrder();
+    db.sqlite
+      .prepare("UPDATE orders SET payment_status = 'refunded', status = 'delivered' WHERE id = ?")
+      .run(db.orderId);
+    stubVerify(verifyPayload());
+
+    const result = await verifyUddoktaPayOrder({
+      db: db.db,
+      env,
+      config,
+      invoiceId: 'INV-1',
+      expectedOrderNumber: 'BDGATEWAY1',
+    });
+
+    expect(result).toMatchObject({ ok: false, code: 'invalid_state' });
+    expect(
+      (
+        db.sqlite
+          .prepare('SELECT payment_status FROM orders WHERE id = ?')
+          .get(db.orderId) as { payment_status: string }
+      ).payment_status,
+    ).toBe('refunded');
+    db.close();
+  });
+
   it('admin recheck needs the stored invoice id and then verifies', async () => {
     const db = gatewayOrder();
     const noInvoice = await recheckUddoktaPayOrder({

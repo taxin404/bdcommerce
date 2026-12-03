@@ -78,6 +78,7 @@ export const orders = sqliteTable(
     ),
     index('idx_orders_ip_created').on(table.ipHash, table.createdAt),
     index('idx_orders_payment_trx').on(table.paymentMethod, table.paymentTrxId),
+    index('idx_orders_payment_trx_global').on(table.paymentTrxId),
     uniqueIndex('idx_orders_payment_invoice').on(table.paymentInvoiceId),
     check(
       'orders_status_check',

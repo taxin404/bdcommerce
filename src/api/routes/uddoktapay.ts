@@ -68,10 +68,8 @@ async function returnHandler(c: GatewayContext) {
     return c.redirect('/checkout?payment=rate_limited', 303);
   }
 
-  const orderNumber = (c.req.query('order') ?? '').toUpperCase();
-  if (!ORDER_NUMBER_PATTERN.test(orderNumber)) {
-    return c.redirect('/checkout?payment=invalid', 303);
-  }
+  const rawOrder = (c.req.query('order') ?? '').toUpperCase();
+  const orderNumber = ORDER_NUMBER_PATTERN.test(rawOrder) ? rawOrder : null;
 
   let invoiceId = c.req.query('invoice_id') ?? '';
   if (!invoiceId && c.req.method === 'POST') {
@@ -91,13 +89,19 @@ async function returnHandler(c: GatewayContext) {
       // Leave it empty; the redirect below explains the failure.
     }
   }
-  if (!invoiceId.trim()) return redirectOrder(c, orderNumber, 'pending');
+  if (!invoiceId.trim()) {
+    return orderNumber
+      ? redirectOrder(c, orderNumber, 'pending')
+      : c.redirect('/checkout?payment=pending', 303);
+  }
 
   let config;
   try {
     config = await loadConfig(c.env.DB);
   } catch {
-    return redirectOrder(c, orderNumber, 'unavailable');
+    return orderNumber
+      ? redirectOrder(c, orderNumber, 'unavailable')
+      : c.redirect('/checkout?payment=unavailable', 303);
   }
 
   const result = await verifyUddoktaPayOrder({
@@ -117,15 +121,30 @@ async function returnHandler(c: GatewayContext) {
     return c.redirect('/checkout?payment=invalid', 303);
   }
   if (result.code === 'mismatch' || result.code === 'duplicate') {
-    return redirectOrder(c, orderNumber, 'mismatch');
+    return orderNumber
+      ? redirectOrder(c, orderNumber, 'mismatch')
+      : c.redirect('/checkout?payment=mismatch', 303);
   }
   if (result.code === 'invalid_state') {
-    return redirectOrder(c, orderNumber, 'cancelled');
+    return orderNumber
+      ? redirectOrder(c, orderNumber, 'cancelled')
+      : c.redirect('/checkout?payment=cancelled', 303);
   }
-  return redirectOrder(c, orderNumber, 'unavailable');
+  return orderNumber
+    ? redirectOrder(c, orderNumber, 'unavailable')
+    : c.redirect('/checkout?payment=unavailable', 303);
 }
 
-uddoktapayRoutes.get('/return', returnHandler);
+// UddoktaPay is configured with return_type=POST. A plain GET is read-only:
+// it only sends the customer back to the order page. This keeps the AGENTS
+// "zero D1 writes on GET" rule true even for payment callbacks.
+uddoktapayRoutes.get('/return', (c) => {
+  const rawOrder = (c.req.query('order') ?? '').toUpperCase();
+  const orderNumber = ORDER_NUMBER_PATTERN.test(rawOrder) ? rawOrder : null;
+  return orderNumber
+    ? redirectOrder(c, orderNumber, 'pending')
+    : c.redirect('/checkout?payment=pending', 303);
+});
 uddoktapayRoutes.post('/return', returnHandler);
 
 uddoktapayRoutes.post('/webhook', async (c) => {

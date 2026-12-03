@@ -471,7 +471,7 @@ checkoutRoutes.post(
               fullName: customer.name,
               email: customer.email,
               orderNumber: result.order.number,
-              redirectUrl: `${origin}/api/uddoktapay/return?order=${encodeURIComponent(result.order.number)}`,
+              redirectUrl: `${origin}/api/uddoktapay/return`,
               cancelUrl: `${origin}/order/${encodeURIComponent(result.order.number)}?payment=cancelled`,
               webhookUrl: `${origin}/api/uddoktapay/webhook`,
             });

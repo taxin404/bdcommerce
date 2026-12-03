@@ -384,6 +384,8 @@ const localeQuery = `?lang=${locale}`;
                   </a>
                 )}
                 {order.payment_status === 'pending_verification' &&
+                  order.status !== 'cancelled' &&
+                  order.status !== 'returned' &&
                   order.payment_invoice_id && (
                     <button
                       type="button"
@@ -396,6 +398,8 @@ const localeQuery = `?lang=${locale}`;
                     </button>
                   )}
                 {order.payment_status === 'pending_verification' &&
+                  order.status !== 'cancelled' &&
+                  order.status !== 'returned' &&
                   !order.payment_invoice_id && (
                     <p class="mt-3 text-xs text-slate-500">
                       {t(locale, 'admin.order.gatewayWaiting')}

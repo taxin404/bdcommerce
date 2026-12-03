@@ -97,7 +97,6 @@ const ORDER_DUPLICATE_TRX_SQL = `SELECT o.id, o.number, o.status, o.created_at
   FROM orders o
   WHERE o.id <> ?
     AND o.payment_trx_id IS NOT NULL
-    AND o.payment_method = (SELECT payment_method FROM orders WHERE id = ?)
     AND o.payment_trx_id = (SELECT payment_trx_id FROM orders WHERE id = ?)
   ORDER BY o.id
   LIMIT 5`;
@@ -112,7 +111,7 @@ export async function loadAdminOrderDetail(
     db.prepare(ORDER_EVENTS_SQL).bind(orderId),
     db.prepare(ORDER_BLOCKED_SQL).bind(orderId),
     db.prepare(ORDER_FLAGGED_SQL).bind(orderId),
-    db.prepare(ORDER_DUPLICATE_TRX_SQL).bind(orderId, orderId, orderId),
+    db.prepare(ORDER_DUPLICATE_TRX_SQL).bind(orderId, orderId),
   ]);
 
   const order = (results[0]?.results?.[0] ?? null) as AdminOrderDetailRow | null;

@@ -67,8 +67,12 @@ describe('UddoktaPay return and webhook routes', () => {
     stubCompleted();
 
     const response = await app.request(
-      `/api/uddoktapay/return?order=${number}&invoice_id=INV-1`,
-      { method: 'GET' },
+      `/api/uddoktapay/return?order=${number}`,
+      {
+        method: 'POST',
+        headers: { 'content-type': 'application/x-www-form-urlencoded' },
+        body: new URLSearchParams({ invoice_id: 'INV-1' }).toString(),
+      },
       env(),
     );
 
@@ -81,12 +85,55 @@ describe('UddoktaPay return and webhook routes', () => {
     expect(order.payment_status).toBe('paid');
   });
 
+  it('keeps a plain GET return read-only even with an invoice id', async () => {
+    const { number } = setup();
+    const response = await app.request(
+      `/api/uddoktapay/return?order=${number}&invoice_id=INV-1`,
+      { method: 'GET' },
+      env(),
+    );
+    expect(response.status).toBe(303);
+    expect(response.headers.get('location')).toBe(`/order/${number}?payment=pending`);
+    expect(
+      (
+        environment!.sqlite
+          .prepare('SELECT payment_status FROM orders WHERE number = ?')
+          .get(number) as { payment_status: string }
+      ).payment_status,
+    ).toBe('pending_verification');
+  });
+
   it('accepts the gateway POST return body', async () => {
     const { number } = setup();
     stubCompleted();
 
     const response = await app.request(
       `/api/uddoktapay/return?order=${number}`,
+      {
+        method: 'POST',
+        headers: { 'content-type': 'application/x-www-form-urlencoded' },
+        body: new URLSearchParams({ invoice_id: 'INV-1' }).toString(),
+      },
+      env(),
+    );
+
+    expect(response.status).toBe(303);
+    expect(response.headers.get('location')).toBe(`/order/${number}?payment=paid`);
+    expect(
+      (
+        environment!.sqlite
+          .prepare('SELECT payment_status FROM orders WHERE number = ?')
+          .get(number) as { payment_status: string }
+      ).payment_status,
+    ).toBe('paid');
+  });
+
+  it('verifies a callback that has no order query parameter', async () => {
+    const { number } = setup();
+    stubCompleted();
+
+    const response = await app.request(
+      '/api/uddoktapay/return',
       {
         method: 'POST',
         headers: { 'content-type': 'application/x-www-form-urlencoded' },

@@ -234,7 +234,7 @@ export async function verifyUddoktaPayOrder(input: {
                   updated_at = ?
             WHERE id = ?
               AND payment_method = 'uddoktapay'
-              AND payment_status <> 'paid'
+              AND payment_status IN ('unpaid', 'pending_verification')
               AND status NOT IN ('cancelled', 'returned')`,
         )
         .bind(

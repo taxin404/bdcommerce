@@ -100,15 +100,14 @@ CREATE INDEX idx_orders_phone_created_id ON orders (phone, created_at desc, id d
 CREATE INDEX idx_orders_phone_status_created_id ON orders (phone, status, created_at desc, id desc);
 CREATE INDEX idx_orders_ip_created ON orders (ip_hash, created_at);
 CREATE INDEX idx_orders_payment_trx ON orders (payment_method, payment_trx_id);
+CREATE INDEX idx_orders_payment_trx_global ON orders (payment_trx_id);
 
 CREATE TRIGGER orders_duplicate_trx_insert
 BEFORE INSERT ON orders
 WHEN NEW.payment_trx_id IS NOT NULL
-  AND NEW.payment_method IN ('bkash', 'nagad', 'uddoktapay')
   AND EXISTS (
     SELECT 1 FROM orders
-     WHERE payment_method = NEW.payment_method
-       AND payment_trx_id = NEW.payment_trx_id
+     WHERE payment_trx_id = NEW.payment_trx_id
   )
 BEGIN
   SELECT RAISE(ABORT, 'duplicate_payment_trx');
@@ -117,11 +116,9 @@ END;
 CREATE TRIGGER orders_duplicate_trx_update
 BEFORE UPDATE OF payment_method, payment_trx_id ON orders
 WHEN NEW.payment_trx_id IS NOT NULL
-  AND NEW.payment_method IN ('bkash', 'nagad', 'uddoktapay')
   AND EXISTS (
     SELECT 1 FROM orders
-     WHERE payment_method = NEW.payment_method
-       AND payment_trx_id = NEW.payment_trx_id
+     WHERE payment_trx_id = NEW.payment_trx_id
        AND id <> NEW.id
   )
 BEGIN

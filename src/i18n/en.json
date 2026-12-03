@@ -611,9 +611,15 @@
     "information": "Information"
   },
   "pages": {
-    "about": { "title": "About us" },
-    "delivery": { "title": "Delivery" },
-    "returns": { "title": "Returns" }
+    "about": {
+      "title": "About us"
+    },
+    "delivery": {
+      "title": "Delivery"
+    },
+    "returns": {
+      "title": "Returns"
+    }
   },
   "cart": {
     "title": "Cart",
@@ -818,7 +824,9 @@
     "gatewayUnavailable": "The payment page could not be started or the gateway is temporarily unavailable. Please contact the shop.",
     "gatewayMismatch": "The gateway response did not match this order. Please contact the shop.",
     "gatewayRateLimited": "Too many attempts. Please wait a moment and try again.",
-    "gatewayPayNow": "Pay now"
+    "gatewayPayNow": "Pay now",
+    "gatewayInvalid": "The payment callback was invalid or did not match an order. Please contact the shop.",
+    "contactShop": "Contact the shop"
   },
   "track": {
     "title": "Track order",

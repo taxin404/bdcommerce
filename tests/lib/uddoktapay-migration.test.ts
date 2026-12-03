@@ -70,6 +70,19 @@ describe('0012 UddoktaPay migration', () => {
     expect(() => insertOrder(sqlite, 'BDUPGRADE3', 'unknown')).toThrow();
   });
 
+  it('blocks a transaction id reused across payment methods', () => {
+    const sqlite = new DatabaseSync(':memory:');
+    applyUpTo('0012_uddoktapay.sql', sqlite);
+    sqlite.exec(readFileSync(join('migrations', '0012_uddoktapay.sql'), 'utf8'));
+
+    const wallet = insertOrder(sqlite, 'BDTRX1', 'bkash');
+    const gateway = insertOrder(sqlite, 'BDTRX2', 'uddoktapay');
+    sqlite.prepare('UPDATE orders SET payment_trx_id = ? WHERE id = ?').run('TRX-SAME', wallet);
+    expect(() =>
+      sqlite.prepare('UPDATE orders SET payment_trx_id = ? WHERE id = ?').run('TRX-SAME', gateway),
+    ).toThrow(/duplicate_payment_trx/);
+  });
+
   it('keeps the invoice id unique when it is present', () => {
     const sqlite = new DatabaseSync(':memory:');
     applyUpTo('0012_uddoktapay.sql', sqlite);

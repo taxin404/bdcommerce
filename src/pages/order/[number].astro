@@ -147,8 +147,16 @@ const paymentMethodKeys: Record<string, string> = {
 };
 const order = result?.order ?? null;
 const paymentState = Astro.url.searchParams.get('payment') ?? '';
+const gatewayState =
+  order?.payment_method === 'uddoktapay' ? paymentState : null;
+const stateMatchesOrder =
+  gatewayState === 'paid'
+    ? order?.payment_status === 'paid'
+    : gatewayState === 'pending'
+      ? order?.payment_status === 'pending_verification'
+      : true;
 const paymentBanner =
-  order && paymentState
+  order && gatewayState && stateMatchesOrder
     ? {
         paid: t(locale, 'order.gatewayPaid'),
         pending: t(locale, 'order.gatewayPending'),
@@ -156,8 +164,17 @@ const paymentBanner =
         unavailable: t(locale, 'order.gatewayUnavailable'),
         mismatch: t(locale, 'order.gatewayMismatch'),
         rate_limited: t(locale, 'order.gatewayRateLimited'),
-      }[paymentState] ?? null
+        invalid: t(locale, 'order.gatewayInvalid'),
+      }[gatewayState] ?? null
     : null;
+const contactLink =
+  config.social.messenger ||
+  config.social.whatsapp ||
+  (config.contact.phone ? `tel:${config.contact.phone}` : '');
+const gatewayNeedsHelp =
+  order?.payment_method === 'uddoktapay' &&
+  order.payment_status === 'pending_verification' &&
+  !order.payment_url;
 const title = order
   ? `${t(locale, 'order.confirmedTitle')} · ${order.number}`
   : `${t(locale, 'order.title')} · ${number}`;
@@ -283,6 +300,8 @@ const justPlaced = Boolean(
           </p>
           {order.payment_method === 'uddoktapay' &&
             order.payment_status === 'pending_verification' &&
+            order.status !== 'cancelled' &&
+            order.status !== 'returned' &&
             order.payment_url && (
               <a
                 href={order.payment_url}
@@ -292,6 +311,16 @@ const justPlaced = Boolean(
                 {t(locale, 'order.gatewayPayNow')}
               </a>
             )}
+          {gatewayNeedsHelp && (
+            <div class="mt-3 rounded-[var(--radius)] border border-amber-300 bg-amber-50 p-3 text-sm text-amber-900">
+              <p>{t(locale, 'order.gatewayUnavailable')}</p>
+              {contactLink && (
+                <a href={contactLink} rel="noopener" class="mt-2 inline-block underline">
+                  {t(locale, 'order.contactShop')}
+                </a>
+              )}
+            </div>
+          )}
           {order.payment_status === 'pending_verification' && (
             <p class="mt-2 text-sm">{t(locale, 'order.paymentVerifying')}</p>
           )}

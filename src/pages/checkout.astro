@@ -43,6 +43,15 @@ const checkoutPayments = {
   },
 };
 const shopName = config.name[locale] || config.name.en;
+const paymentState = Astro.url.searchParams.get('payment') ?? '';
+const paymentNotice = {
+  pending: t(locale, 'order.gatewayPending'),
+  cancelled: t(locale, 'order.gatewayCancelled'),
+  unavailable: t(locale, 'order.gatewayUnavailable'),
+  mismatch: t(locale, 'order.gatewayMismatch'),
+  rate_limited: t(locale, 'order.gatewayRateLimited'),
+  invalid: t(locale, 'order.gatewayInvalid'),
+}[paymentState];
 ---
 
 <StorefrontLayout
@@ -52,6 +61,9 @@ const shopName = config.name[locale] || config.name.en;
   config={config}
   noindex
 >
+  {paymentNotice && (
+    <p class="card mb-4 p-4 text-sm" role="alert">{paymentNotice}</p>
+  )}
   <CheckoutForm
     client:load
     locale={locale}

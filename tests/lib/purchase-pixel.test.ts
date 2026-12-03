@@ -10,7 +10,10 @@ describe('Purchase event fires once per order', () => {
   });
 
   it('renders only for the just-placed signed-cookie view', () => {
-    expect(page).toContain('const justPlaced = Boolean(tokenValid && result);');
+    expect(page).toContain('const justPlaced = Boolean(');
+    expect(page).toContain('tokenValid &&');
+    expect(page).toContain("result.order.payment_method !== 'uddoktapay'");
+    expect(page).toContain("result.order.payment_status === 'paid'");
     expect(page).toContain('pixelId && justPlaced && order');
   });
 

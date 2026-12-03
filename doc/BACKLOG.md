@@ -24,8 +24,15 @@ The current order of work is in doc/ROADMAP.md (Phase 8 is split into 8A launch-
 - Conversions API matching passes `_fbp`/`_fbc` cookies only. Consider Meta's Parameter Builder if ad click-id attribution needs it.
 - The 375 px GUI pass is automated with Chromium, but not with a real screen reader; add a manual screen-reader checklist to the owner guide (Phase 10).
 
-## Phase 8P (UddoktaPay adapter) and 8C (optional accounts)
-- See doc/ROADMAP.md for the full requirements of both. They are optional features, off by default.
+## Phase 8P (UddoktaPay adapter) — deferred follow-ups
+- Verify against a real UddoktaPay sandbox/panel: create a charge, complete a sandbox payment, return with an invoice id, receive a webhook, and run the admin re-check. No real key or panel URL was available in the implementation session.
+- Abandoned gateway orders reserve stock until the owner cancels them; there is no cron/auto-expiry. Add a free lazy-expiry or explicit auto-cancel policy if real traffic makes stock lockup a problem.
+- If `checkout-v2` fails after the order is created, the order stays pending with no payment URL. Add an admin “retry payment link” action so the owner can recover without cancelling and asking the customer to re-order.
+- Gateway paid orders do not send a server-side Meta Conversions API Purchase event; only the browser Pixel fires after the paid confirmation. Decide whether to dispatch CAPI from the verified return/webhook path.
+- The adapter assumes the UddoktaPay panel is configured for BDT; no currency field is sent in checkout-v2. Confirm the panel currency on the live sandbox before launch.
+
+## Phase 8C (optional accounts)
+- See doc/ROADMAP.md. Optional feature, off by default.
 
 ## Phase 9 (caching, resilience) — deferred follow-ups
 - The public snapshot is created/refreshed only by admin writes. On an existing deployment, save Settings once after enabling Phase 9; add an explicit admin "rebuild snapshot" action in Phase 10 if owners need it without editing content.

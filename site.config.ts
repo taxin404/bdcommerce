@@ -36,6 +36,7 @@ const config = {
     cod: { enabled: true },
     bkash: { enabled: true, number: '01XXXXXXXXX', type: 'personal', qr: '' },
     nagad: { enabled: false, number: '', type: 'personal', qr: '' },
+    uddoktapay: { enabled: false, api_url: '' },
   },
   images: { address: '' },
   inventory: { lowStockThreshold: 5 },

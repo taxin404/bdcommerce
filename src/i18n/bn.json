@@ -177,7 +177,14 @@
       "product_in_active_orders": "এই পণ্যটি অপেক্ষমাণ, নিশ্চিত বা পাঠানো অর্ডারে আছে। মুছে না ফেলে আর্কাইভ বা নিষ্ক্রিয় করুন।",
       "variant_in_active_orders": "এই ভ্যারিয়েন্টটি অপেক্ষমাণ, নিশ্চিত বা পাঠানো অর্ডারে আছে। মুছে না ফেলে নিষ্ক্রিয় করুন।",
       "coupon_max_uses_below_used": "সর্বোচ্চ ব্যবহার বর্তমান ব্যবহারের চেয়ে কম করা যাবে না।",
-      "invalid_wallet": "বিকাশ বা নগদ বেছে নিন।"
+      "invalid_wallet": "বিকাশ বা নগদ বেছে নিন।",
+      "gateway_mismatch": "গেটওয়ে পেমেন্ট এই অর্ডারের সাথে মেলেনি।",
+      "gateway_duplicate": "এই গেটওয়ে ইনভয়েস বা ট্রানজেকশন অন্য অর্ডারে যুক্ত আছে।",
+      "gateway_unavailable": "গেটওয়ে এখন unavailable। পরে আবার চেষ্টা করুন।",
+      "gateway_invoice_missing": "এখনো ইনভয়েস আইডি সেভ হয়নি। কাস্টমার গেটওয়ে থেকে ফিরলে বা ওয়েবহুক এলে সেটি সেভ হবে।",
+      "uddoktapay_not_configured": "UddoktaPay কনফিগার করা নেই। UDDOKTAPAY_API_KEY ও প্যানেল URL সেট করুন।",
+      "gateway_url": "ট্রেইলিং স্ল্যাশ ছাড়া পাবলিক https প্যানেল URL দিন।",
+      "gateway_api_url": "UddoktaPay-এর জন্য প্যানেল API URL দরকার।"
     },
     "reindex": {
       "action": "সার্চ ইনডেক্স নতুন করে তৈরি",
@@ -220,7 +227,8 @@
       "payment": {
         "cod": "ক্যাশ অন ডেলিভারি",
         "bkash": "বিকাশ",
-        "nagad": "নগদ"
+        "nagad": "নগদ",
+        "uddoktapay": "UddoktaPay"
       },
       "paymentStatus": {
         "unpaid": "অপরিশোধিত",
@@ -305,7 +313,11 @@
         "payment_verified": "পেমেন্ট যাচাই হয়েছে",
         "payment_rejected": "পেমেন্ট বাতিল হয়েছে",
         "payment_refunded": "পেমেন্ট ফেরত দেওয়া হয়েছে",
-        "payment_reverified": "পেমেন্ট আবার যাচাই হয়েছে"
+        "payment_reverified": "পেমেন্ট আবার যাচাই হয়েছে",
+        "payment_pending": "গেটওয়ে পেমেন্ট অপেক্ষমাণ",
+        "payment_mismatch": "গেটওয়ে পেমেন্ট মেলেনি",
+        "payment_charge_created": "পেমেন্ট পেজ তৈরি হয়েছে",
+        "payment_charge_failed": "পেমেন্ট পেজ তৈরি হয়নি"
       },
       "backToOrder": "অর্ডারে ফিরুন",
       "paymentVerification": "পেমেন্ট যাচাই",
@@ -321,7 +333,13 @@
       "reverifyPayment": "পেমেন্ট আবার যাচাই",
       "reverifyConfirm": "এই বাতিল হওয়া পেমেন্টটি আবার যাচাই করে পরিশোধিত করবেন?",
       "transitionNote": "নোট (ঐচ্ছিক)",
-      "transitionNoteHint": "স্ট্যাটাস পরিবর্তনের সাথে টাইমলাইনে সংরক্ষিত হবে"
+      "transitionNoteHint": "স্ট্যাটাস পরিবর্তনের সাথে টাইমলাইনে সংরক্ষিত হবে",
+      "gatewayPayment": "UddoktaPay পেমেন্ট",
+      "gatewayInvoice": "ইনভয়েস আইডি",
+      "gatewayOpen": "পেমেন্ট পেজ খুলুন",
+      "gatewayRecheck": "পেমেন্ট আবার যাচাই করুন",
+      "gatewayRecheckConfirm": "গেটওয়ে থেকে পেমেন্ট আবার যাচাই করবেন?",
+      "gatewayWaiting": "কাস্টমার গেটওয়ে থেকে ফিরলে বা ওয়েবহুক এলে ইনভয়েস আইডি সেভ হবে।"
     },
     "print": {
       "action": "প্রিন্ট",
@@ -514,7 +532,10 @@
       "zone": "জোন",
       "zoneId": "জোন আইডি",
       "enabledLabel": "সক্রিয়",
-      "saveFailedServer": "সার্ভার সমস্যা, আবার চেষ্টা করুন।"
+      "saveFailedServer": "সার্ভার সমস্যা, আবার চেষ্টা করুন।",
+      "uddoktapay": "UddoktaPay",
+      "uddoktapayUrl": "প্যানেল API URL",
+      "uddoktapayHint": "UDDOKTAPAY_API_KEY Worker সিক্রেট হিসেবে সেট করুন। URL অবশ্যই https হতে হবে। দুটোই না থাকলে চেকআউটে অপশন দেখাবে না।"
     },
     "setup": {
       "title": "সেটআপ উইজার্ড",
@@ -732,7 +753,9 @@
     },
     "turnstileLoadFailed": "নিরাপত্তা যাচাই লোড হয়নি। আবার চেষ্টা করুন, অথবা নিচে মেসেঞ্জার/হোয়াটসঅ্যাপে অর্ডার করুন।",
     "turnstileRetry": "যাচাই আবার চেষ্টা করুন",
-    "turnstileFallbackText": "নিরাপত্তা যাচাই লোড না হলেও আমরা অর্ডার নিতে পারি। নিচের মেসেজটি পাঠান।"
+    "turnstileFallbackText": "নিরাপত্তা যাচাই লোড না হলেও আমরা অর্ডার নিতে পারি। নিচের মেসেজটি পাঠান।",
+    "uddoktapay": "অনলাইনে পেমেন্ট (UddoktaPay)",
+    "uddoktapayHint": "নিরাপদ গেটওয়ে দিয়ে বিকাশ, নগদ, রকেট, উপায় বা ব্যাংক পেমেন্ট করুন।"
   },
   "myOrders": {
     "title": "আমার অর্ডার",
@@ -787,7 +810,15 @@
     "paymentRefunded": "ফেরত দেওয়া হয়েছে",
     "bkashLabel": "বিকাশ",
     "nagadLabel": "নগদ",
-    "paymentVerifying": "আমরা আপনার পেমেন্ট যাচাই করছি। শিগগিরই অর্ডার নিশ্চিত করব।"
+    "paymentVerifying": "আমরা আপনার পেমেন্ট যাচাই করছি। শিগগিরই অর্ডার নিশ্চিত করব।",
+    "uddoktapayLabel": "UddoktaPay",
+    "gatewayPaid": "গেটওয়ে পেমেন্ট সফলভাবে যাচাই হয়েছে।",
+    "gatewayPending": "গেটওয়ে পেমেন্ট এখনো নিশ্চিত হয়নি। কনফার্ম হলে অর্ডারটি আপডেট হবে।",
+    "gatewayCancelled": "গেটওয়ে পেমেন্ট বাতিল হয়েছে। অর্ডারটি এখনো অপেক্ষমাণ; আবার পেমেন্ট করতে পারেন।",
+    "gatewayUnavailable": "পেমেন্ট পেজ শুরু করা যায়নি বা গেটওয়ে সাময়িকভাবে unavailable। দোকানে যোগাযোগ করুন।",
+    "gatewayMismatch": "গেটওয়ের তথ্য এই অর্ডারের সাথে মেলেনি। দোকানে যোগাযোগ করুন।",
+    "gatewayRateLimited": "অনেকবার চেষ্টা হয়েছে। কিছুক্ষণ পরে আবার চেষ্টা করুন।",
+    "gatewayPayNow": "এখন পেমেন্ট করুন"
   },
   "track": {
     "title": "অর্ডার ট্র্যাক",

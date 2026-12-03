@@ -18,7 +18,9 @@ import {
   sendOrderToCourier,
   type CourierOrderErrorCode,
 } from '../../lib/courier/order-courier';
+import { loadConfig } from '../../lib/config';
 import { isD1Unavailable } from '../../lib/db-errors';
+import { recheckUddoktaPayOrder } from '../../lib/uddoktapay-payment';
 import {
   blocklistInputSchema,
   blocklistPhoneParamSchema,
@@ -120,6 +122,75 @@ adminOrderRoutes.post(
   async (c) => {
     const { id } = c.req.valid('param');
     const input = c.req.valid('json');
+
+    if (input.action === 'gateway_recheck') {
+      let config;
+      try {
+        config = await loadConfig(c.env.DB);
+      } catch (error) {
+        if (isD1Unavailable(error)) {
+          return serverUnavailable(c, 'db_unavailable', 'The order could not be updated right now.');
+        }
+        throw error;
+      }
+
+      const gateway = await recheckUddoktaPayOrder({
+        db: c.env.DB,
+        env: c.env,
+        config,
+        orderId: id,
+      });
+
+      if (gateway.ok) {
+        return c.json({
+          ok: true,
+          data: { id, action: input.action, state: gateway.state, number: gateway.number },
+        });
+      }
+      if (gateway.code === 'not_found') {
+        return notFound(c, 'order_not_found', 'Order not found');
+      }
+      if (gateway.code === 'db_unavailable') {
+        return serverUnavailable(c, 'db_unavailable', 'The order could not be updated right now.');
+      }
+      if (gateway.code === 'not_configured') {
+        return badRequest(c, 'uddoktapay_not_configured', 'UddoktaPay is not configured.');
+      }
+      if (gateway.code === 'invoice_missing') {
+        return c.json(
+          {
+            ok: false,
+            error: {
+              code: 'gateway_invoice_missing',
+              message: gateway.message ?? 'No invoice id is stored for this order yet.',
+            },
+          },
+          409,
+        );
+      }
+      if (gateway.code === 'gateway_error') {
+        return c.json(
+          {
+            ok: false,
+            error: {
+              code: 'gateway_unavailable',
+              message: 'The gateway could not be reached. Try again.',
+            },
+          },
+          502,
+        );
+      }
+      return c.json(
+        {
+          ok: false,
+          error: {
+            code: gateway.code === 'duplicate' ? 'gateway_duplicate' : 'gateway_mismatch',
+            message: gateway.message ?? 'The gateway payment did not match this order.',
+          },
+        },
+        409,
+      );
+    }
 
     const result = await changePaymentStatus({
       db: c.env.DB,

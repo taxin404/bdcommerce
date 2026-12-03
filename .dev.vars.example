@@ -15,6 +15,13 @@ ADMIN_PASSPHRASE=
 # TURNSTILE_SITE_KEY=
 # TURNSTILE_SECRET_KEY=
 
+# Optional. UddoktaPay gateway. Set the API key here and the panel URL in
+# Admin > Settings. The checkout option stays hidden until both are present.
+# Create the key in the UddoktaPay panel under Brand Settings > API Settings
+# with the payment:checkout and payment:verify abilities. Never expose it to
+# the browser. The sandbox key/URL are for testing only.
+# UDDOKTAPAY_API_KEY=
+
 # Optional. Steadfast courier integration. Leave both commented out or blank to
 # hide every courier button; checkout and the admin order page keep working
 # normally.

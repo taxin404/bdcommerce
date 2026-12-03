@@ -73,14 +73,14 @@ export const checkoutSchema = z
     locale: z.enum(['bn', 'en']).default('bn'),
     customer: customerSchema,
     items: cartItemsSchema,
-    payment_method: z.enum(['cod', 'bkash', 'nagad']),
+    payment_method: z.enum(['cod', 'bkash', 'nagad', 'uddoktapay']),
     coupon_code: optionalCouponCode,
     payment_sender: z.string().trim().max(20).nullable().optional(),
     payment_trx_id: z.string().trim().max(32).nullable().optional(),
     turnstile_token: z.string().trim().max(2048).optional(),
   })
   .superRefine((value, ctx) => {
-    if (value.payment_method === 'cod') return;
+    if (value.payment_method === 'cod' || value.payment_method === 'uddoktapay') return;
 
     if (!value.payment_sender) {
       ctx.addIssue({

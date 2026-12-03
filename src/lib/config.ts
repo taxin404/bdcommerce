@@ -204,10 +204,34 @@ const walletPaymentSchema = paymentMethodSchema.extend({
   qr: safePathOrUrl.default(''),
 });
 
+export const publicHttpsUrlSchema = z
+  .string()
+  .max(300)
+  .refine((value) => value === '' || isPublicImageAddress(value), {
+    message: 'Use a public https URL without a trailing slash',
+  });
+
+const uddoktapaySchema = z
+  .object({
+    enabled: z.boolean(),
+    api_url: publicHttpsUrlSchema.default(''),
+  })
+  .superRefine((value, ctx) => {
+    if (value.enabled && !value.api_url) {
+      ctx.addIssue({
+        code: 'custom',
+        path: ['api_url'],
+        message: 'UddoktaPay needs the panel API URL',
+      });
+    }
+  })
+  .default({ enabled: false, api_url: '' });
+
 const paymentsSchema = z.object({
   cod: paymentMethodSchema,
   bkash: walletPaymentSchema,
   nagad: walletPaymentSchema,
+  uddoktapay: uddoktapaySchema,
 });
 
 const socialSchema = z.object({

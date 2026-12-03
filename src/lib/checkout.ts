@@ -74,7 +74,7 @@ export async function createCheckoutOrder(input: {
   total: number;
   number: string;
   requestHash: string;
-  paymentMethod?: 'cod' | 'bkash' | 'nagad';
+  paymentMethod?: 'cod' | 'bkash' | 'nagad' | 'uddoktapay';
   paymentStatus?: 'unpaid' | 'pending_verification';
   paymentSender?: string | null;
   paymentTrxId?: string | null;

@@ -5,6 +5,8 @@ interface Env {
   TURNSTILE_SITE_KEY?: string;
   /** Optional Turnstile secret key. Turnstile runs only when both keys are set. */
   TURNSTILE_SECRET_KEY?: string;
+  /** Optional UddoktaPay API key. Checkout is hidden unless this and the panel URL are set. */
+  UDDOKTAPAY_API_KEY?: string;
   /** Optional Steadfast API key. Courier buttons are hidden unless both keys are set. */
   STEADFAST_API_KEY?: string;
   /** Optional Steadfast secret key. Courier buttons are hidden unless both keys are set. */
@@ -28,6 +30,8 @@ declare namespace Cloudflare {
     TURNSTILE_SITE_KEY?: string;
     /** Optional Turnstile secret key. Turnstile runs only when both keys are set. */
     TURNSTILE_SECRET_KEY?: string;
+    /** Optional UddoktaPay API key. Checkout is hidden unless this and the panel URL are set. */
+    UDDOKTAPAY_API_KEY?: string;
     /** Optional Steadfast API key. Courier buttons are hidden unless both keys are set. */
     STEADFAST_API_KEY?: string;
     /** Optional Steadfast secret key. Courier buttons are hidden unless both keys are set. */

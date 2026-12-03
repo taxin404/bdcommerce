@@ -80,6 +80,11 @@ const errorCodes = [
   'variant_in_active_orders',
   'coupon_max_uses_below_used',
   'invalid_wallet',
+  'gateway_mismatch',
+  'gateway_duplicate',
+  'gateway_unavailable',
+  'gateway_invoice_missing',
+  'uddoktapay_not_configured',
 ] as const;
 const adminErrors = Object.fromEntries(
   errorCodes.map((code) => [code, t(locale, `admin.errors.${code}`)]),

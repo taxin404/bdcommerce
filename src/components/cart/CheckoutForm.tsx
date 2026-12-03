@@ -54,6 +54,8 @@ interface CheckoutSuccess {
   total: number;
   created_at: string;
   existing: boolean;
+  payment_url?: string | null;
+  payment_error?: string | null;
 }
 
 interface ApiError {
@@ -106,7 +108,9 @@ export default function CheckoutForm({
       ? 'bkash'
       : payments.nagad.enabled
         ? 'nagad'
-        : 'cod';
+        : payments.uddoktapay.enabled
+          ? 'uddoktapay'
+          : 'cod';
   const [paymentMethod, setPaymentMethod] = useState<PaymentMethod>(initialPaymentMethod);
   const [paymentSender, setPaymentSender] = useState('');
   const [paymentTrxId, setPaymentTrxId] = useState('');
@@ -117,7 +121,8 @@ export default function CheckoutForm({
   const anyPaymentEnabled =
     payments.cod.enabled ||
     payments.bkash.enabled ||
-    payments.nagad.enabled;
+    payments.nagad.enabled ||
+    payments.uddoktapay.enabled;
   const formVisible = ready && anyPaymentEnabled && lines.length > 0;
   const {
     token,
@@ -143,8 +148,15 @@ export default function CheckoutForm({
       setPaymentMethod('bkash');
     } else if (payments.nagad.enabled) {
       setPaymentMethod('nagad');
+    } else if (payments.uddoktapay.enabled) {
+      setPaymentMethod('uddoktapay');
     }
-  }, [payments.cod.enabled, payments.bkash.enabled, payments.nagad.enabled]);
+  }, [
+    payments.cod.enabled,
+    payments.bkash.enabled,
+    payments.nagad.enabled,
+    payments.uddoktapay.enabled,
+  ]);
 
   useEffect(() => {
     setAppliedCoupon(null);
@@ -349,7 +361,7 @@ export default function CheckoutForm({
       setError(t(locale, 'checkout.turnstileFailed'));
       return;
     }
-    if (paymentMethod !== 'cod') {
+    if (paymentMethod === 'bkash' || paymentMethod === 'nagad') {
       if (!isValidPhone(paymentSender)) {
         setError(t(locale, 'checkout.senderPhoneInvalid'));
         return;
@@ -383,8 +395,14 @@ export default function CheckoutForm({
       address: form.address.trim(),
       note: form.note.trim(),
       paymentMethod,
-      paymentSender: paymentMethod === 'cod' ? '' : (normalizePhone(paymentSender) ?? paymentSender),
-      paymentTrxId: paymentMethod === 'cod' ? '' : paymentTrxId.trim().toUpperCase(),
+      paymentSender:
+        paymentMethod === 'bkash' || paymentMethod === 'nagad'
+          ? (normalizePhone(paymentSender) ?? paymentSender)
+          : '',
+      paymentTrxId:
+        paymentMethod === 'bkash' || paymentMethod === 'nagad'
+          ? paymentTrxId.trim().toUpperCase()
+          : '',
       couponCode: appliedCoupon?.code ?? '',
     });
     const idempotencyKey = idempotencyKeyForIntent(intentSignature, storage);
@@ -409,12 +427,12 @@ export default function CheckoutForm({
           },
           items,
           payment_method: paymentMethod,
-          ...(paymentMethod === 'cod'
-            ? {}
-            : {
+          ...(paymentMethod === 'bkash' || paymentMethod === 'nagad'
+            ? {
                 payment_sender: normalizePhone(paymentSender) ?? paymentSender,
                 payment_trx_id: paymentTrxId.trim().toUpperCase(),
-              }),
+              }
+            : {}),
           ...(appliedCoupon ? { coupon_code: appliedCoupon.code } : {}),
           ...(token ? { turnstile_token: token } : {}),
         }),
@@ -429,7 +447,18 @@ export default function CheckoutForm({
           // Storage can be disabled; the signed order cookie still works.
         }
         saveOrder(payload.data.number);
-        window.location.assign(`/order/${encodeURIComponent(payload.data.number)}`);
+        if (payload.data.payment_url) {
+          window.location.assign(payload.data.payment_url);
+          return;
+        }
+        const paymentState =
+          paymentMethod === 'uddoktapay'
+            ? payload.data.payment_error
+              ? 'unavailable'
+              : 'pending'
+            : null;
+        const suffix = paymentState ? `?payment=${paymentState}` : '';
+        window.location.assign(`/order/${encodeURIComponent(payload.data.number)}${suffix}`);
         return;
       }
 

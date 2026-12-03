@@ -21,6 +21,8 @@ export interface AdminOrderDetailRow {
   payment_status: string;
   payment_trx_id: string | null;
   payment_sender: string | null;
+  payment_invoice_id: string | null;
+  payment_url: string | null;
   courier: string | null;
   consignment_id: string | null;
   tracking_code: string | null;
@@ -69,9 +71,10 @@ export interface AdminOrderDetail {
 
 const ORDER_DETAIL_SQL = `SELECT id, number, status, customer_name, phone, email,
   division, district, upazila, address, note, subtotal, discount, shipping_fee, total,
-  coupon_code, payment_method, payment_status, payment_trx_id, payment_sender, courier,
-  consignment_id, tracking_code, courier_status, courier_status_updated_at,
-  courier_claim, courier_claimed_at, created_at, updated_at
+  coupon_code, payment_method, payment_status, payment_trx_id, payment_sender,
+  payment_invoice_id, payment_url, courier, consignment_id, tracking_code,
+  courier_status, courier_status_updated_at, courier_claim, courier_claimed_at,
+  created_at, updated_at
   FROM orders WHERE id = ? LIMIT 1`;
 
 const ORDER_ITEMS_SQL = `SELECT oi.id, oi.product_id, oi.variant_id, oi.title_snapshot,

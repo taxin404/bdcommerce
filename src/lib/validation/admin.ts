@@ -11,7 +11,7 @@ export const orderStatusUpdateSchema = z.object({
 });
 
 export const paymentActionSchema = z.object({
-  action: z.enum(['verify', 'reject', 'reverify']),
+  action: z.enum(['verify', 'reject', 'reverify', 'gateway_recheck']),
   note: z.string().trim().max(500).nullable().optional(),
 });
 

@@ -1,5 +1,12 @@
 import { desc, sql } from 'drizzle-orm';
-import { check, index, integer, sqliteTable, text } from 'drizzle-orm/sqlite-core';
+import {
+  check,
+  index,
+  integer,
+  sqliteTable,
+  text,
+  uniqueIndex,
+} from 'drizzle-orm/sqlite-core';
 
 export const orders = sqliteTable(
   'orders',
@@ -24,7 +31,9 @@ export const orders = sqliteTable(
     shippingFee: integer('shipping_fee').notNull(),
     total: integer('total').notNull(),
     couponCode: text('coupon_code'),
-    paymentMethod: text('payment_method', { enum: ['cod', 'bkash', 'nagad'] }).notNull(),
+    paymentMethod: text('payment_method', {
+      enum: ['cod', 'bkash', 'nagad', 'uddoktapay'],
+    }).notNull(),
     paymentStatus: text('payment_status', {
       enum: ['unpaid', 'pending_verification', 'paid', 'refunded'],
     })
@@ -32,6 +41,8 @@ export const orders = sqliteTable(
       .default('unpaid'),
     paymentTrxId: text('payment_trx_id'),
     paymentSender: text('payment_sender'),
+    paymentInvoiceId: text('payment_invoice_id'),
+    paymentUrl: text('payment_url'),
     courier: text('courier'),
     consignmentId: text('consignment_id'),
     trackingCode: text('tracking_code'),
@@ -67,11 +78,15 @@ export const orders = sqliteTable(
     ),
     index('idx_orders_ip_created').on(table.ipHash, table.createdAt),
     index('idx_orders_payment_trx').on(table.paymentMethod, table.paymentTrxId),
+    uniqueIndex('idx_orders_payment_invoice').on(table.paymentInvoiceId),
     check(
       'orders_status_check',
       sql`${table.status} in ('pending', 'confirmed', 'shipped', 'delivered', 'cancelled', 'returned')`,
     ),
-    check('orders_payment_method_check', sql`${table.paymentMethod} in ('cod', 'bkash', 'nagad')`),
+    check(
+      'orders_payment_method_check',
+      sql`${table.paymentMethod} in ('cod', 'bkash', 'nagad', 'uddoktapay')`,
+    ),
     check(
       'orders_payment_status_check',
       sql`${table.paymentStatus} in ('unpaid', 'pending_verification', 'paid', 'refunded')`,

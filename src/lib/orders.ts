@@ -38,6 +38,8 @@ export interface OrderDetailRow extends Omit<OrderSummaryRow, 'request_hash'> {
   address: string;
   note: string | null;
   discount: number;
+  payment_invoice_id: string | null;
+  payment_url: string | null;
   updated_at: string;
 }
 
@@ -56,8 +58,9 @@ export const ORDER_SUMMARY_COLUMNS = `id, number, status, phone, request_hash, s
   shipping_fee, total, payment_method, payment_status, created_at`;
 
 const ORDER_DETAIL_COLUMNS = `id, number, status, phone, subtotal, shipping_fee, total,
-  payment_method, payment_status, created_at, customer_name, email, division,
-  district, upazila, address, note, discount, updated_at`;
+  payment_method, payment_status, payment_invoice_id, payment_url, created_at,
+  customer_name, email, division, district, upazila, address, note, discount,
+  updated_at`;
 
 export async function findOrderByIdempotencyKey(
   db: D1Database,

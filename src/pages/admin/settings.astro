@@ -342,6 +342,30 @@ const settingsMessagesJson = JSON.stringify(buildSettingsMessages(locale)).repla
             </div>
           </div>
         ))}
+        <div class="rounded-lg border border-slate-200 p-3 sm:col-span-3">
+          <label class="flex items-center gap-2 text-sm font-medium">
+            <input
+              id="uddoktapay-enabled"
+              type="checkbox"
+              checked={config.payments.uddoktapay.enabled}
+            />
+            <span>{t(locale, 'admin.settings.uddoktapay')}</span>
+          </label>
+          <label class="mt-2 block text-sm">
+            <span class={fieldLabel}>{t(locale, 'admin.settings.uddoktapayUrl')}</span>
+            <input
+              name="uddoktapay_api_url"
+              type="url"
+              inputmode="url"
+              placeholder="https://pay.example.com"
+              value={config.payments.uddoktapay.api_url}
+              class={inputClass}
+            />
+          </label>
+          <p class="mt-2 text-xs text-slate-500">
+            {t(locale, 'admin.settings.uddoktapayHint')}
+          </p>
+        </div>
       </div>
     </section>
 

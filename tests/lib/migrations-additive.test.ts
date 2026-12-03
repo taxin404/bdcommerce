@@ -19,11 +19,27 @@ const KNOWN_FTS_DROP = 'DROP TABLE product_fts';
  * exact destructive statement(s) that migration may contain.
  *
  * Adding an entry requires explicit owner approval and a documented plan in
- * doc/DECISIONS.md. Do not add a payment_method/orders table rebuild here
- * without that approval; it is not approved yet.
+ * doc/DECISIONS.md. The Phase 8P UddoktaPay rebuild is the approved exception
+ * for the payment_method CHECK; see the Phase 8P entry in DECISIONS.
  */
-const APPROVED_SCHEMA_EXCEPTIONS: Record<string, string[]> = {
-  [FTS_REBUILD_FILE]: [KNOWN_FTS_DROP],
+interface ApprovedSchemaException {
+  drops: string[];
+  renames: string[];
+}
+
+const APPROVED_SCHEMA_EXCEPTIONS: Record<string, ApprovedSchemaException> = {
+  [FTS_REBUILD_FILE]: { drops: [KNOWN_FTS_DROP], renames: [] },
+  // Phase 8P: widen the payment_method CHECK for UddoktaPay. The table is
+  // rebuilt atomically; child rows are backed up and restored, and the old
+  // Worker stays compatible because every old column keeps its meaning.
+  '0012_uddoktapay.sql': {
+    drops: [
+      'DROP TABLE orders',
+      'DROP TABLE _orders_items_backup',
+      'DROP TABLE _orders_events_backup',
+    ],
+    renames: ['ALTER TABLE orders_new RENAME TO orders'],
+  },
 };
 
 function sqlWithoutComments(sql: string): string {
@@ -42,16 +58,16 @@ describe('migrations are additive and compatible with the previous code', () => 
   it.each(files)('%s', (file) => {
     const sql = sqlWithoutComments(readFileSync(join('migrations', file), 'utf8'));
 
-    const renames = sql.match(/\bRENAME\b|\bALTER\s+TABLE\b[^;]*\bRENAME\b/gi) ?? [];
+    const renames = sql.match(/\bALTER\s+TABLE\b[^;]*\bRENAME\b[^;]*/gi) ?? [];
     const drops = sql.match(/\bDROP\s+(?:TABLE|VIEW|INDEX|TRIGGER)\b[^;]*/gi) ?? [];
     const alterDrops = sql.match(/\bALTER\s+TABLE\b[^;]*\bDROP\b[^;]*/gi) ?? [];
 
-    const approvedDrops = APPROVED_SCHEMA_EXCEPTIONS[file] ?? [];
+    const approved = APPROVED_SCHEMA_EXCEPTIONS[file] ?? { drops: [], renames: [] };
 
-    expect(renames, `${file} renames a schema object`).toEqual([]);
+    expect(renames, `${file} renames a schema object`).toEqual(approved.renames);
     expect(alterDrops, `${file} drops a column`).toEqual([]);
     expect(drops, `${file} drops a schema object without an approved exception`).toEqual(
-      approvedDrops,
+      approved.drops,
     );
   });
 });

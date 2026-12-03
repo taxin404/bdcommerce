@@ -64,7 +64,8 @@ Delivered: canonical/hreflang/OG/Twitter, noindex rules, 160-char meta descripti
 - FTS delete+insert is one atomic batch; a failed write keeps the previous index row.
 - Handler-level no-GET-writes test added. Query audit with 5,000 synthetic products: parent-category price sorting uses `idx_products_status_price` without a temp sort (4,500 candidates, 13 returned); low-stock count uses `idx_variants_stock` (1,766 candidates, 1 aggregate); sitemap category read uses `idx_products_status_cat` (7 candidates, bounded at 2,000).
 
-### 8P. UddoktaPay adapter (optional, off by default)
+### 8P. UddoktaPay adapter (optional, off by default) — DONE (branch `phase-8p`, awaiting review/merge)
+Delivered: official `checkout-v2`/`verify-payment` client, settings-gated checkout, amount/order/invoice verification, unique invoice, admin re-check, the 0012 orders-table migration, and tests. Live sandbox verification and abandoned-order expiry remain in BACKLOG.
 - Read the official docs (uddoktapay.readme.io) and official libraries first. Test only against the sandbox. Never commit keys.
 - `PaymentGateway` interface (createCharge, verifyPayment) with a thin fetch-based UddoktaPay client. Optional secret UDDOKTAPAY_API_KEY plus the shop's panel URL stored in settings (https only, no private addresses). Hidden when not configured.
 - Order becomes paid only after server-side verification where amount and order number match our record. Idempotent, race-safe, one invoice/transaction can never mark two orders paid.

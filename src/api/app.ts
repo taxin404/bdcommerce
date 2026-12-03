@@ -12,6 +12,7 @@ import { healthRoutes } from './routes/health';
 import { imageRoutes } from './routes/images';
 import { orderLookupRoutes } from './routes/orders';
 import { trackRoutes } from './routes/track';
+import { uddoktapayRoutes } from './routes/uddoktapay';
 
 export const app = new Hono<AdminEnv>();
 
@@ -44,12 +45,19 @@ app.use('/api/orders/*', async (c, next) => {
   c.header('X-Content-Type-Options', 'nosniff');
 });
 
+app.use('/api/uddoktapay/*', async (c, next) => {
+  await next();
+  c.header('Cache-Control', 'no-store');
+  c.header('X-Content-Type-Options', 'nosniff');
+});
+
 app.route('/api', healthRoutes);
 app.route('/api', cartRoutes);
 app.route('/api', checkoutRoutes);
 app.route('/api', couponRoutes);
 app.route('/api', trackRoutes);
 app.route('/api', orderLookupRoutes);
+app.route('/api/uddoktapay', uddoktapayRoutes);
 
 app.use('/api/admin/*', async (c, next) => {
   await next();

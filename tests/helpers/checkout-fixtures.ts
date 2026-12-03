@@ -14,7 +14,7 @@ export interface CheckoutRequestBody {
     note: string | null;
   };
   items: Array<{ product_id: number; variant_id: number | null; qty: number }>;
-  payment_method: 'cod' | 'bkash' | 'nagad';
+  payment_method: 'cod' | 'bkash' | 'nagad' | 'uddoktapay';
   coupon_code?: string | null;
   payment_sender?: string | null;
   payment_trx_id?: string | null;

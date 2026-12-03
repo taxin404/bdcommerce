@@ -35,6 +35,7 @@ import { countRoundTrips, logQueryCount } from '../../lib/query-log';
 import { hitRateLimit, rateLimitKey } from '../../lib/rate-limit';
 import { checkoutRequestHash } from '../../lib/request-hash';
 import { readTurnstileConfig, verifyTurnstile } from '../../lib/turnstile';
+import { createUddoktaPayCharge, readUddoktaPayConfig } from '../../lib/uddoktapay';
 import { checkoutSchema } from '../../lib/validation/checkout';
 import { badRequest, serverUnavailable, validationErrorResponse } from '../validation';
 
@@ -109,13 +110,14 @@ checkoutRoutes.post(
     };
 
     const paymentMethod = input.payment_method;
-    const paymentSender =
-      paymentMethod === 'cod'
-        ? null
-        : normalizePhone(input.payment_sender ?? '');
-    const paymentTrxId =
-      paymentMethod === 'cod' ? null : (input.payment_trx_id?.trim().toUpperCase() ?? null);
-    if (paymentMethod !== 'cod' && !paymentSender) {
+    const manualWallet = paymentMethod === 'bkash' || paymentMethod === 'nagad';
+    const paymentSender = manualWallet
+      ? normalizePhone(input.payment_sender ?? '')
+      : null;
+    const paymentTrxId = manualWallet
+      ? (input.payment_trx_id?.trim().toUpperCase() ?? null)
+      : null;
+    if (manualWallet && !paymentSender) {
       return badRequest(c, 'invalid_payment_sender', 'Enter a valid sender mobile number.');
     }
 
@@ -138,6 +140,18 @@ checkoutRoutes.post(
         now,
       });
       config = context.config;
+
+      const gateway =
+        paymentMethod === 'uddoktapay'
+          ? readUddoktaPayConfig(c.env, config)
+          : null;
+      if (paymentMethod === 'uddoktapay' && !gateway) {
+        return badRequest(
+          c,
+          'payment_unavailable',
+          'UddoktaPay is not configured for this shop.',
+        );
+      }
 
       // Short-lived HttpOnly cookie scoped to this order; used by both the new
       // order and the idempotent-retry response so a lost response can refresh.
@@ -166,7 +180,9 @@ checkoutRoutes.post(
           ? config.payments.cod
           : paymentMethod === 'bkash'
             ? config.payments.bkash
-            : config.payments.nagad;
+            : paymentMethod === 'nagad'
+              ? config.payments.nagad
+              : config.payments.uddoktapay;
       if (!paymentConfig.enabled) {
         return badRequest(c, 'payment_unavailable', 'That payment method is not available.');
       }
@@ -189,6 +205,23 @@ checkoutRoutes.post(
           );
         }
         await setOrderCookie(context.existing.number);
+        let existingPaymentUrl: string | null = null;
+        if (
+          paymentMethod === 'uddoktapay' &&
+          context.existing.payment_status !== 'paid' &&
+          context.existing.status !== 'cancelled' &&
+          context.existing.status !== 'returned'
+        ) {
+          try {
+            const row = await db
+              .prepare('SELECT payment_url FROM orders WHERE number = ? LIMIT 1')
+              .bind(context.existing.number)
+              .first<{ payment_url: string | null }>();
+            existingPaymentUrl = row?.payment_url ?? null;
+          } catch {
+            existingPaymentUrl = null;
+          }
+        }
         return c.json({
           ok: true,
           data: {
@@ -197,6 +230,8 @@ checkoutRoutes.post(
             total: context.existing.total,
             created_at: context.existing.created_at,
             existing: true,
+            payment_url: existingPaymentUrl,
+            payment_error: null,
           },
         });
       }
@@ -356,8 +391,9 @@ checkoutRoutes.post(
         await setOrderCookie(result.order.number);
 
         // A brand-new order only: an idempotent retry or a race loss already
-        // sent (or is sending) its own Purchase event.
-        if (!result.existing) {
+        // sent (or is sending) its own Purchase event. Gateway orders are not
+        // paid yet, so their Purchase event must not be sent at creation time.
+        if (!result.existing && paymentMethod !== 'uddoktapay') {
           const capiPixelId = pixelIdFromConfig(config);
           const capiToken = c.env.FB_CAPI_ACCESS_TOKEN?.trim();
           if (capiPixelId && capiToken && config.tracking.capi) {
@@ -399,6 +435,94 @@ checkoutRoutes.post(
           }
         }
 
+        let paymentUrl: string | null = null;
+        let paymentError: string | null = null;
+
+        if (paymentMethod === 'uddoktapay' && gateway) {
+          if (result.existing) {
+            // Never create a second charge for an idempotent retry. Reuse the
+            // payment URL stored by the first attempt when it exists.
+            try {
+              const row = await db
+                .prepare(
+                  'SELECT payment_url, payment_status, status FROM orders WHERE number = ? LIMIT 1',
+                )
+                .bind(result.order.number)
+                .first<{
+                  payment_url: string | null;
+                  payment_status: string;
+                  status: string;
+                }>();
+              paymentUrl =
+                row &&
+                row.payment_status !== 'paid' &&
+                row.status !== 'cancelled' &&
+                row.status !== 'returned'
+                  ? row.payment_url
+                  : null;
+            } catch {
+              paymentUrl = null;
+            }
+          } else {
+            const origin = new URL(c.req.url).origin;
+            const charge = await createUddoktaPayCharge({
+              gateway,
+              amount: result.order.total,
+              fullName: customer.name,
+              email: customer.email,
+              orderNumber: result.order.number,
+              redirectUrl: `${origin}/api/uddoktapay/return?order=${encodeURIComponent(result.order.number)}`,
+              cancelUrl: `${origin}/order/${encodeURIComponent(result.order.number)}?payment=cancelled`,
+              webhookUrl: `${origin}/api/uddoktapay/webhook`,
+            });
+
+            if (charge.ok) {
+              paymentUrl = charge.data.paymentUrl;
+              try {
+                await db
+                  .prepare(
+                    `UPDATE orders
+                        SET payment_url = ?,
+                            payment_invoice_id = COALESCE(payment_invoice_id, ?),
+                            updated_at = ?
+                      WHERE number = ?`,
+                  )
+                  .bind(
+                    charge.data.paymentUrl,
+                    charge.data.invoiceId,
+                    now,
+                    result.order.number,
+                  )
+                  .run();
+                await db
+                  .prepare(
+                    `INSERT INTO order_events (order_id, type, message, created_at)
+                     SELECT id, 'payment_charge_created', NULL, ?
+                       FROM orders WHERE number = ?`,
+                  )
+                  .bind(now, result.order.number)
+                  .run();
+              } catch {
+                // The customer can still pay; the return/webhook verifies the invoice.
+              }
+            } else {
+              paymentError = charge.code;
+              try {
+                await db
+                  .prepare(
+                    `INSERT INTO order_events (order_id, type, message, created_at)
+                     SELECT id, 'payment_charge_failed', ?, ?
+                       FROM orders WHERE number = ?`,
+                  )
+                  .bind(charge.code, now, result.order.number)
+                  .run();
+              } catch {
+                // The order remains pending; the admin can retry or cancel it.
+              }
+            }
+          }
+        }
+
         return c.json(
           {
             ok: true,
@@ -408,6 +532,8 @@ checkoutRoutes.post(
               total: result.order.total,
               created_at: result.order.created_at,
               existing: result.existing,
+              payment_url: paymentUrl,
+              payment_error: paymentError,
             },
           },
           result.existing ? 200 : 201,

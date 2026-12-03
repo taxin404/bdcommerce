@@ -8,6 +8,7 @@ import { resolveLocale } from '../lib/locale';
 import { countRoundTrips, logQueryCount } from '../lib/query-log';
 import { loadConfig } from '../lib/config';
 import { readTurnstileConfig } from '../lib/turnstile';
+import { isUddoktaPayConfigured } from '../lib/uddoktapay';
 
 const requested = Astro.url.searchParams.get('lang');
 if (requested === 'bn' || requested === 'en') {
@@ -33,6 +34,14 @@ logQueryCount('checkout-page', count());
 
 Astro.response.headers.set('Cache-Control', 'no-store');
 const turnstile = readTurnstileConfig(env);
+const checkoutPayments = {
+  ...config.payments,
+  uddoktapay: {
+    ...config.payments.uddoktapay,
+    enabled:
+      config.payments.uddoktapay.enabled && isUddoktaPayConfigured(env, config),
+  },
+};
 const shopName = config.name[locale] || config.name.en;
 ---
 
@@ -51,7 +60,7 @@ const shopName = config.name[locale] || config.name.en;
     currency={config.currency.code}
     geo={BD_GEO.divisions}
     turnstileSiteKey={turnstile.enabled ? turnstile.siteKey : ''}
-    payments={config.payments}
+    payments={checkoutPayments}
     couponsEnabled={config.features.coupons}
     social={config.social}
     contact={config.contact}

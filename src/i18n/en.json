@@ -177,7 +177,14 @@
       "product_in_active_orders": "This product is in a pending, confirmed, or shipped order. Archive or deactivate it instead of deleting it.",
       "variant_in_active_orders": "This variant is in a pending, confirmed, or shipped order. Deactivate it instead of deleting it.",
       "coupon_max_uses_below_used": "Maximum uses cannot be lower than the current used count.",
-      "invalid_wallet": "Choose bKash or Nagad."
+      "invalid_wallet": "Choose bKash or Nagad.",
+      "gateway_mismatch": "The gateway payment did not match this order.",
+      "gateway_duplicate": "That gateway invoice or transaction is already attached to another order.",
+      "gateway_unavailable": "The gateway is unavailable right now. Try again later.",
+      "gateway_invoice_missing": "No invoice ID is stored yet. The customer must return from the gateway or the webhook must arrive first.",
+      "uddoktapay_not_configured": "UddoktaPay is not configured. Set UDDOKTAPAY_API_KEY and the panel URL.",
+      "gateway_url": "Use a public https panel URL without a trailing slash.",
+      "gateway_api_url": "UddoktaPay needs the panel API URL."
     },
     "reindex": {
       "action": "Reindex search",
@@ -220,7 +227,8 @@
       "payment": {
         "cod": "Cash on delivery",
         "bkash": "bKash",
-        "nagad": "Nagad"
+        "nagad": "Nagad",
+        "uddoktapay": "UddoktaPay"
       },
       "paymentStatus": {
         "unpaid": "Unpaid",
@@ -305,7 +313,11 @@
         "payment_verified": "Payment verified",
         "payment_rejected": "Payment rejected",
         "payment_refunded": "Payment refunded",
-        "payment_reverified": "Payment re-verified"
+        "payment_reverified": "Payment re-verified",
+        "payment_pending": "Gateway payment pending",
+        "payment_mismatch": "Gateway payment mismatch",
+        "payment_charge_created": "Payment page created",
+        "payment_charge_failed": "Payment page failed"
       },
       "backToOrder": "Back to order",
       "paymentVerification": "Payment verification",
@@ -321,7 +333,13 @@
       "reverifyPayment": "Re-verify payment",
       "reverifyConfirm": "Re-verify this rejected payment and mark it paid?",
       "transitionNote": "Note (optional)",
-      "transitionNoteHint": "Saved to the timeline with this status change"
+      "transitionNoteHint": "Saved to the timeline with this status change",
+      "gatewayPayment": "UddoktaPay payment",
+      "gatewayInvoice": "Invoice ID",
+      "gatewayOpen": "Open payment page",
+      "gatewayRecheck": "Re-check payment",
+      "gatewayRecheckConfirm": "Re-check this payment with the gateway?",
+      "gatewayWaiting": "The invoice ID is saved when the customer returns from the gateway or the webhook arrives."
     },
     "print": {
       "action": "Print",
@@ -514,7 +532,10 @@
       "zone": "Zone",
       "zoneId": "Zone id",
       "enabledLabel": "Enabled",
-      "saveFailedServer": "Server error, please try again."
+      "saveFailedServer": "Server error, please try again.",
+      "uddoktapay": "UddoktaPay",
+      "uddoktapayUrl": "Panel API URL",
+      "uddoktapayHint": "Set UDDOKTAPAY_API_KEY as a Worker secret. The URL must be https. The checkout option stays hidden until both are present."
     },
     "setup": {
       "title": "Setup wizard",
@@ -732,7 +753,9 @@
     },
     "turnstileLoadFailed": "The security check could not load. Try again, or order through Messenger or WhatsApp below.",
     "turnstileRetry": "Retry the security check",
-    "turnstileFallbackText": "We can still take your order manually. Send us the message below."
+    "turnstileFallbackText": "We can still take your order manually. Send us the message below.",
+    "uddoktapay": "Pay online (UddoktaPay)",
+    "uddoktapayHint": "Pay with bKash, Nagad, Rocket, Upay, or bank through the secure gateway."
   },
   "myOrders": {
     "title": "My orders",
@@ -787,7 +810,15 @@
     "paymentRefunded": "Refunded",
     "bkashLabel": "bKash",
     "nagadLabel": "Nagad",
-    "paymentVerifying": "We are checking your payment. We will confirm the order shortly."
+    "paymentVerifying": "We are checking your payment. We will confirm the order shortly.",
+    "uddoktapayLabel": "UddoktaPay",
+    "gatewayPaid": "The gateway payment was verified successfully.",
+    "gatewayPending": "The gateway payment is not confirmed yet. This order will update when it is confirmed.",
+    "gatewayCancelled": "The gateway payment was cancelled. Your order is still pending; you can try the payment again.",
+    "gatewayUnavailable": "The payment page could not be started or the gateway is temporarily unavailable. Please contact the shop.",
+    "gatewayMismatch": "The gateway response did not match this order. Please contact the shop.",
+    "gatewayRateLimited": "Too many attempts. Please wait a moment and try again.",
+    "gatewayPayNow": "Pay now"
   },
   "track": {
     "title": "Track order",

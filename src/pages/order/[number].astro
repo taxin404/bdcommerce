@@ -143,9 +143,21 @@ const paymentMethodKeys: Record<string, string> = {
   cod: 'order.codLabel',
   bkash: 'order.bkashLabel',
   nagad: 'order.nagadLabel',
+  uddoktapay: 'order.uddoktapayLabel',
 };
-
 const order = result?.order ?? null;
+const paymentState = Astro.url.searchParams.get('payment') ?? '';
+const paymentBanner =
+  order && paymentState
+    ? {
+        paid: t(locale, 'order.gatewayPaid'),
+        pending: t(locale, 'order.gatewayPending'),
+        cancelled: t(locale, 'order.gatewayCancelled'),
+        unavailable: t(locale, 'order.gatewayUnavailable'),
+        mismatch: t(locale, 'order.gatewayMismatch'),
+        rate_limited: t(locale, 'order.gatewayRateLimited'),
+      }[paymentState] ?? null
+    : null;
 const title = order
   ? `${t(locale, 'order.confirmedTitle')} · ${order.number}`
   : `${t(locale, 'order.title')} · ${number}`;
@@ -157,7 +169,12 @@ const purchaseContents = (result?.items ?? []).map((item) => ({
   item_price: item.unit_price,
 }));
 const purchaseItems = (result?.items ?? []).reduce((total, item) => total + item.qty, 0);
-const justPlaced = Boolean(tokenValid && result);
+const justPlaced = Boolean(
+  tokenValid &&
+    result &&
+    (result.order.payment_method !== 'uddoktapay' ||
+      result.order.payment_status === 'paid'),
+);
 ---
 
 <StorefrontLayout title={`${title} · ${shopName}`} locale={locale} config={config} noindex>
@@ -183,6 +200,11 @@ const justPlaced = Boolean(tokenValid && result);
           <span class="text-muted">{t(locale, 'order.orderNumber')}:</span>{' '}
           <span class="font-mono font-semibold">{order.number}</span>
         </p>
+        {paymentBanner && (
+          <p class="mt-3 rounded-[var(--radius)] border border-[var(--color-border)] bg-[var(--color-bg)] p-3 text-sm">
+            {paymentBanner}
+          </p>
+        )}
         <div class="mt-1 flex flex-wrap gap-x-4 gap-y-1 text-sm">
           <span>
             <span class="text-muted">{t(locale, 'order.status')}:</span>{' '}
@@ -259,6 +281,17 @@ const justPlaced = Boolean(tokenValid && result);
           <p class="text-muted">
             {t(locale, paymentKeys[order.payment_status] ?? 'order.paymentUnpaid')}
           </p>
+          {order.payment_method === 'uddoktapay' &&
+            order.payment_status === 'pending_verification' &&
+            order.payment_url && (
+              <a
+                href={order.payment_url}
+                rel="noopener"
+                class="btn-primary mt-3 inline-block px-4 py-2 text-sm"
+              >
+                {t(locale, 'order.gatewayPayNow')}
+              </a>
+            )}
           {order.payment_status === 'pending_verification' && (
             <p class="mt-2 text-sm">{t(locale, 'order.paymentVerifying')}</p>
           )}

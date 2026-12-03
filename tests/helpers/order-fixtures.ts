@@ -6,7 +6,7 @@ export interface OrderFixture {
   phone?: string;
   customerName?: string;
   address?: string;
-  paymentMethod?: 'cod' | 'bkash' | 'nagad';
+  paymentMethod?: 'cod' | 'bkash' | 'nagad' | 'uddoktapay';
   paymentStatus?: string;
   subtotal?: number;
   shippingFee?: number;

@@ -14,6 +14,8 @@ const SETTINGS_MESSAGE_KEYS: Record<string, string> = {
   'The fallback zone must be one of the zones': 'admin.errors.fallback_zone',
   'Every district must map to an existing zone': 'admin.errors.district_zone',
   'Use an https image address without a trailing slash': 'admin.errors.image_address',
+  'Use a public https URL without a trailing slash': 'admin.errors.gateway_url',
+  'UddoktaPay needs the panel API URL': 'admin.errors.gateway_api_url',
   'Expected a numeric Meta Pixel ID': 'admin.errors.pixel_id',
   'Primary must have 4.5:1 contrast with white button text': 'admin.errors.primary_contrast',
 };
@@ -52,6 +54,8 @@ export function buildSettingsLabels(locale: Locale): Record<string, string> {
     'payments.cod': label('admin.settings.cod'),
     'payments.bkash': label('admin.settings.bkash'),
     'payments.nagad': label('admin.settings.nagad'),
+    'payments.uddoktapay': label('admin.settings.uddoktapay'),
+    'payments.api_url': label('admin.settings.uddoktapayUrl'),
     'payments.enabled': label('admin.settings.enabledLabel'),
     'payments.number': label('admin.settings.walletNumber'),
     'payments.type': label('admin.settings.walletType'),

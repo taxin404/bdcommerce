@@ -55,6 +55,10 @@ const eventTypes = new Set<string>([
   'payment_reverified',
   'payment_rejected',
   'payment_refunded',
+  'payment_pending',
+  'payment_mismatch',
+  'payment_charge_created',
+  'payment_charge_failed',
   ...ORDER_STATUSES,
 ]);
 
@@ -346,6 +350,60 @@ const localeQuery = `?lang=${locale}`;
               </div>
             )}
 
+            {order.payment_method === 'uddoktapay' && (
+              <div class="rounded-xl bg-white p-4 shadow-sm">
+                <h2 class="text-sm font-semibold text-slate-600">
+                  {t(locale, 'admin.order.gatewayPayment')}
+                </h2>
+                <dl class="mt-2 space-y-1 text-sm">
+                  <div class="flex justify-between gap-2">
+                    <dt class="text-slate-500">{t(locale, 'admin.order.gatewayInvoice')}</dt>
+                    <dd class="font-mono break-all">{order.payment_invoice_id ?? '—'}</dd>
+                  </div>
+                  <div class="flex justify-between gap-2">
+                    <dt class="text-slate-500">{t(locale, 'admin.order.paymentTrx')}</dt>
+                    <dd class="font-mono break-all">{order.payment_trx_id ?? '—'}</dd>
+                  </div>
+                  <div class="flex justify-between gap-2">
+                    <dt class="text-slate-500">{t(locale, 'admin.order.paymentSender')}</dt>
+                    <dd class="font-mono">{order.payment_sender ?? '—'}</dd>
+                  </div>
+                  <div class="flex justify-between gap-2">
+                    <dt class="text-slate-500">{t(locale, 'admin.order.total')}</dt>
+                    <dd>{money(order.total)}</dd>
+                  </div>
+                </dl>
+                {order.payment_url && (
+                  <a
+                    href={order.payment_url}
+                    target="_blank"
+                    rel="noopener"
+                    class="mt-3 block text-sm text-teal-700 underline"
+                  >
+                    {t(locale, 'admin.order.gatewayOpen')}
+                  </a>
+                )}
+                {order.payment_status === 'pending_verification' &&
+                  order.payment_invoice_id && (
+                    <button
+                      type="button"
+                      class="js-gateway-recheck mt-3 w-full rounded bg-emerald-700 px-3 py-2 text-sm font-medium text-white hover:bg-emerald-800"
+                      data-order-id={order.id}
+                      data-confirm={t(locale, 'admin.order.gatewayRecheckConfirm')}
+                      data-failed={t(locale, 'admin.order.paymentFailed')}
+                    >
+                      {t(locale, 'admin.order.gatewayRecheck')}
+                    </button>
+                  )}
+                {order.payment_status === 'pending_verification' &&
+                  !order.payment_invoice_id && (
+                    <p class="mt-3 text-xs text-slate-500">
+                      {t(locale, 'admin.order.gatewayWaiting')}
+                    </p>
+                  )}
+              </div>
+            )}
+
             {courierConfigured && <CourierPanel order={order} locale={locale} />}
 
             <div class="rounded-xl bg-white p-4 shadow-sm">
@@ -466,6 +524,40 @@ const localeQuery = `?lang=${locale}`;
             credentials: 'same-origin',
             headers: { 'content-type': 'application/json' },
             body: JSON.stringify({ action: button.dataset.action }),
+          },
+        );
+        const payload = (await response.json().catch(() => null)) as {
+          ok?: boolean;
+          error?: { code?: string };
+        } | null;
+
+        if (!response.ok || !payload?.ok) {
+          window.alert(adminErrorMessage(payload?.error?.code, button.dataset.failed ?? ''));
+          button.disabled = false;
+          return;
+        }
+
+        window.location.reload();
+      } catch {
+        window.alert(button.dataset.failed ?? '');
+        button.disabled = false;
+      }
+    });
+  });
+
+  document.querySelectorAll<HTMLButtonElement>('.js-gateway-recheck').forEach((button) => {
+    button.addEventListener('click', async () => {
+      if (!window.confirm(button.dataset.confirm ?? '')) return;
+      button.disabled = true;
+
+      try {
+        const response = await fetch(
+          `/api/admin/orders/${button.dataset.orderId}/payment`,
+          {
+            method: 'POST',
+            credentials: 'same-origin',
+            headers: { 'content-type': 'application/json' },
+            body: JSON.stringify({ action: 'gateway_recheck' }),
           },
         );
         const payload = (await response.json().catch(() => null)) as {

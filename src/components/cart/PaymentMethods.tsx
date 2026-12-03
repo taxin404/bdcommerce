@@ -3,7 +3,7 @@ import { t, type Locale } from '../../lib/i18n';
 import type { SiteConfig } from '../../lib/config';
 import { formatBdt } from '../../lib/money';
 
-export type PaymentMethod = 'cod' | 'bkash' | 'nagad';
+export type PaymentMethod = 'cod' | 'bkash' | 'nagad' | 'uddoktapay';
 
 interface Props {
   locale: Locale;
@@ -87,18 +87,28 @@ export default function PaymentMethods({
       hint: t(locale, 'checkout.walletHint'),
     });
   }
+  if (payments.uddoktapay.enabled) {
+    options.push({
+      id: 'uddoktapay',
+      label: t(locale, 'checkout.uddoktapay'),
+      hint: t(locale, 'checkout.uddoktapayHint'),
+    });
+  }
 
-  const wallet = selected === 'cod' ? null : payments[selected];
+  const wallet =
+    selected === 'bkash' || selected === 'nagad' ? payments[selected] : null;
   const methodLabel =
     selected === 'cod'
       ? t(locale, 'checkout.cod')
-      : t(locale, selected === 'bkash' ? 'checkout.bkash' : 'checkout.nagad');
+      : selected === 'uddoktapay'
+        ? t(locale, 'checkout.uddoktapay')
+        : t(locale, selected === 'bkash' ? 'checkout.bkash' : 'checkout.nagad');
   const amountLabel = formatBdt(amount, {
     locale,
     symbol: currencySymbol,
     bnDigits,
   });
-  const dialLink = selected === 'cod' ? undefined : USSD_LINKS[selected];
+  const dialLink = selected === 'bkash' || selected === 'nagad' ? USSD_LINKS[selected] : undefined;
 
   const copy = async (kind: 'number' | 'amount', value: string) => {
     const ok = await copyText(value);

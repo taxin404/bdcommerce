@@ -92,6 +92,8 @@
       'shipping.freeShippingOver': 'input[name=free_shipping_over]',
       'shipping.fallbackZone': '#fallback-zone',
       'images.address': 'input[name=image_address]',
+      'payments.uddoktapay.api_url': 'input[name=uddoktapay_api_url]',
+      'payments.uddoktapay.enabled': '#uddoktapay-enabled',
       'inventory.lowStockThreshold': 'input[name=low_stock_threshold]',
       'contact.phone': 'input[name=contact_phone]',
       'contact.email': 'input[name=contact_email]',
@@ -528,6 +530,12 @@
         },
         bkash: wallet('bkash'),
         nagad: wallet('nagad'),
+        uddoktapay: {
+          enabled:
+            (document.getElementById('uddoktapay-enabled') as HTMLInputElement | null)?.checked ??
+            false,
+          api_url: value('uddoktapay_api_url'),
+        },
       },
       fraud: {
         enabled:

@@ -4,7 +4,7 @@ Read this file first in every session. Then read `doc/PLAN.md` and work on **one
 
 ## Repository
 
-- Canonical template: <https://github.com/taxin-404/bdcommerce>. Keep the repository public so Workers Builds can import a fork (and the optional Deploy to Cloudflare button works).
+- Canonical template: <https://github.com/taxin404/bdcommerce>. Keep the repository public so Workers Builds can import a fork (and the optional Deploy to Cloudflare button works).
 - Deployed shops are forks. Pull template updates with GitHub's **Sync fork** (`Update branch`); Cloudflare redeploys on every push to the production branch. Keep business-specific changes in `site.config.ts` and the `settings` table.
 - Work on one `phase-N` branch per phase. Never commit real Cloudflare resource IDs or secrets.
 
@@ -48,7 +48,7 @@ quota exhausted, a traffic spike hammering D1, or one failing request. Design fo
    memory cache as fallback on `*.workers.dev`) with stale-while-revalidate, and purged on admin writes.
 2. **Zero D1 writes on GET.** No view counters, no analytics rows, no sessions in the DB (sessions are signed cookies,
    carts are localStorage). Writes are reserved for orders, admin changes, and failed-login tracking.
-3. **Catalog snapshot in R2.** Every admin save rewrites `snapshot/catalog.json` (via `waitUntil`). If D1 errors
+3. **Catalog snapshot in R2.** Every admin save rewrites `snapshot/catalog-<random-id>.json` (via `waitUntil`, max 400 products because waitUntil work still counts toward the 10 ms CPU limit). If D1 errors
    (quota or outage), the Worker serves the catalog from the snapshot in read-only mode and shows a banner.
 4. **Degraded checkout.** If order creation fails because D1 is unavailable, show an "Order via Messenger/WhatsApp"
    fallback with the cart summary prefilled, so no sale is lost.
@@ -62,7 +62,7 @@ quota exhausted, a traffic spike hammering D1, or one failing request. Design fo
 ## Deploy rules (fork and connect)
 
 The primary install path is **fork the repo on GitHub, then connect the fork in Cloudflare** (Workers & Pages → Create → Import a repository), used by non-developers with no terminal. A **Deploy to Cloudflare** button remains as an alternative that creates a separate copy (no Sync fork):
-`https://deploy.workers.cloudflare.com/?url=https://github.com/taxin-404/bdcommerce`
+`https://deploy.workers.cloudflare.com/?url=https://github.com/taxin404/bdcommerce`
 
 1. The repo stays **public** and the app stays a **Workers** app (neither the button nor Workers Builds supports Pages). The dashboard Worker name should match `name` in `wrangler.jsonc` (`bdcommerce`). The official rule and error are in <https://developers.cloudflare.com/workers/ci-cd/builds/troubleshoot/#workers-name-requirement>; on Wrangler v3+ Workers Builds overrides a mismatch with `WRANGLER_CI_OVERRIDE_NAME` and may open a PR to align the config, so matching avoids that.
 2. `wrangler.jsonc` declares the D1 binding `DB` and R2 binding `IMAGES` **without resource IDs**, so the first deploy auto-provisions them.

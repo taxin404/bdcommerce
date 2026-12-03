@@ -328,6 +328,11 @@ export async function storeCachedPage(input: {
   now?: number;
   cacheGeneration?: number;
 }): Promise<boolean> {
+  // Defense in depth: middleware already filters requests, but a future caller
+  // must not be able to store an admin/cart/order page by bypassing it.
+  if (!isCacheableRequest(input.request, new URL(input.request.url).pathname)) {
+    return false;
+  }
   if (!isCacheableResponse(input.response)) return false;
 
   const now = input.now ?? Date.now();

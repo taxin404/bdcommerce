@@ -37,6 +37,10 @@
     "notConfigured": "ADMIN_PASSPHRASE is not set for this deployment.",
     "backToShop": "Back to shop",
     "r2Banner": "Images are served through the Worker. Set the image address (R2 public URL) in Settings to save Worker requests.",
+    "snapshot": {
+      "stale": "The offline catalog copy is out of date. Wait a moment and refresh after a save; if this stays visible, save again or reduce the catalog below {count} active products.",
+      "openSettings": "Open settings"
+    },
     "welcome": "Welcome back",
     "stats": {
       "products": "Products",

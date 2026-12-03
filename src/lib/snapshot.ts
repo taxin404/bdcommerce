@@ -16,7 +16,14 @@ import { withR2Timeout } from './timeout';
 export const SNAPSHOT_PREFIX = 'snapshot/catalog-';
 export const SNAPSHOT_ID_SETTING = 'snapshot_id';
 export const SNAPSHOT_VERSION = 1;
-export const SNAPSHOT_MAX_PRODUCTS = 2_000;
+export const SNAPSHOT_UPDATED_AT_SETTING = 'snapshot_updated_at';
+export const SNAPSHOT_DIRTY_AT_SETTING = 'snapshot_dirty_at';
+export const SNAPSHOT_OK_SETTING = 'snapshot_ok';
+// Free-plan Workers get 10 ms CPU per invocation. The local 2,000-product
+// measurement was ~25 ms, so the free-plan snapshot is capped at 500
+// products (~6 ms locally) to leave headroom for variants, images, and JSON
+// serialization inside waitUntil.
+export const SNAPSHOT_MAX_PRODUCTS = 400;
 export const SNAPSHOT_MAX_BYTES = 3 * 1024 * 1024;
 export const SNAPSHOT_MAX_CATEGORIES = 500;
 export const SNAPSHOT_MAX_DESCRIPTION = 4_000;
@@ -200,6 +207,12 @@ export const PUBLIC_CONFIG_KEYS = [
   'contact',
   'pages',
 ] as const satisfies readonly (keyof SnapshotConfig)[];
+
+/** The complete settings-table allowlist copied into the snapshot. */
+export const SNAPSHOT_PUBLIC_SETTING_KEYS = [
+  ...PUBLIC_CONFIG_KEYS,
+  'home_sections',
+] as const;
 
 function isObject(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null && !Array.isArray(value);
@@ -594,47 +607,34 @@ export async function buildSnapshot(
     truncated,
   };
 
-  const encoder = new TextEncoder();
-  let size = encoder.encode(JSON.stringify(base)).length;
-  const products: SnapshotProduct[] = [];
-
-  for (const row of selected) {
-    const product: SnapshotProduct = {
-      id: row.id,
-      slug: row.slug,
-      title: row.title,
-      title_bn: row.title_bn,
-      description: truncate(row.description, SNAPSHOT_MAX_DESCRIPTION),
-      description_bn: truncate(row.description_bn, SNAPSHOT_MAX_DESCRIPTION),
-      category_id: row.category_id,
-      price: row.price,
-      compare_at_price: row.compare_at_price,
-      track_stock: row.track_stock,
-      attributes: truncate(row.attributes, SNAPSHOT_MAX_ATTRIBUTES),
-      featured: row.featured,
-      created_at: row.created_at,
-      variants: variantsByProduct.get(row.id) ?? [],
-      images: imagesByProduct.get(row.id) ?? [],
-    };
-
-    const productSize = encoder.encode(JSON.stringify(product)).length + 1;
-    if (size + productSize > SNAPSHOT_MAX_BYTES - 64) {
-      truncated = true;
-      break;
-    }
-
-    products.push(product);
-    size += productSize;
-  }
+  const products: SnapshotProduct[] = selected.map((row) => ({
+    id: row.id,
+    slug: row.slug,
+    title: row.title,
+    title_bn: row.title_bn,
+    description: truncate(row.description, SNAPSHOT_MAX_DESCRIPTION),
+    description_bn: truncate(row.description_bn, SNAPSHOT_MAX_DESCRIPTION),
+    category_id: row.category_id,
+    price: row.price,
+    compare_at_price: row.compare_at_price,
+    track_stock: row.track_stock,
+    attributes: truncate(row.attributes, SNAPSHOT_MAX_ATTRIBUTES),
+    featured: row.featured,
+    created_at: row.created_at,
+    variants: variantsByProduct.get(row.id) ?? [],
+    images: imagesByProduct.get(row.id) ?? [],
+  }));
 
   base.products = products;
   base.truncated = truncated;
 
-  // The per-product estimate ignores the array brackets and the final
-  // `truncated` flag. Drop the tail until the serialized object really fits.
-  while (products.length && encoder.encode(JSON.stringify(base)).length > SNAPSHOT_MAX_BYTES) {
+  // One serialization is cheaper than measuring every product separately.
+  // Drop the tail only if the complete object is over the byte cap.
+  let serialized = JSON.stringify(base);
+  while (products.length && bytes(serialized) > SNAPSHOT_MAX_BYTES) {
     products.pop();
     base.truncated = true;
+    serialized = JSON.stringify(base);
   }
 
   return base;
@@ -645,6 +645,106 @@ export interface SnapshotWriteResult {
   bytes: number;
   products: number;
   truncated: boolean;
+  generatedAt: string;
+}
+
+export interface SnapshotStatus {
+  ok: boolean;
+  updatedAt: string | null;
+  dirtyAt: string | null;
+  stale: boolean;
+}
+
+function settingString(value: string | undefined): string | null {
+  if (value === undefined) return null;
+  try {
+    const parsed = JSON.parse(value) as unknown;
+    return typeof parsed === 'string' ? parsed : null;
+  } catch {
+    return value || null;
+  }
+}
+
+function settingBoolean(value: string | undefined): boolean {
+  if (value === undefined) return false;
+  try {
+    return JSON.parse(value) === true;
+  } catch {
+    return value === 'true' || value === '1';
+  }
+}
+
+/**
+ * The admin warning is based on the last successful rewrite and the last
+ * admin mutation, which is marked before the snapshot job starts. A missing
+ * row, a failed rewrite, or a mutation newer than the rewrite is stale.
+ */
+export async function readSnapshotStatus(db: D1Database): Promise<SnapshotStatus> {
+  const { results } = await db
+    .prepare(
+      'SELECT key, value FROM settings WHERE key IN (?, ?, ?)',
+    )
+    .bind(
+      SNAPSHOT_UPDATED_AT_SETTING,
+      SNAPSHOT_DIRTY_AT_SETTING,
+      SNAPSHOT_OK_SETTING,
+    )
+    .all<{ key: string; value: string }>();
+
+  const rows = new Map(results.map((row) => [row.key, row.value]));
+  const ok = settingBoolean(rows.get(SNAPSHOT_OK_SETTING));
+  const updatedAt = settingString(rows.get(SNAPSHOT_UPDATED_AT_SETTING));
+  const dirtyAt = settingString(rows.get(SNAPSHOT_DIRTY_AT_SETTING));
+
+  return {
+    ok,
+    updatedAt,
+    dirtyAt,
+    stale: !ok || !updatedAt || (dirtyAt !== null && updatedAt < dirtyAt),
+  };
+}
+
+async function writeSnapshotFlags(
+  db: D1Database,
+  values: Array<[string, unknown]>,
+): Promise<void> {
+  await db.batch(
+    values.map(([key, value]) =>
+      db
+        .prepare('INSERT OR REPLACE INTO settings (key, value) VALUES (?, ?)')
+        .bind(key, JSON.stringify(value)),
+    ),
+  );
+}
+
+export async function markSnapshotDirty(
+  db: D1Database,
+  at: string = new Date().toISOString(),
+): Promise<void> {
+  await writeSnapshotFlags(db, [
+    [SNAPSHOT_DIRTY_AT_SETTING, at],
+    [SNAPSHOT_OK_SETTING, false],
+  ]);
+}
+
+export async function markSnapshotSuccess(
+  db: D1Database,
+  at: string,
+): Promise<void> {
+  await writeSnapshotFlags(db, [
+    [SNAPSHOT_UPDATED_AT_SETTING, at],
+    [SNAPSHOT_OK_SETTING, true],
+  ]);
+}
+
+export async function markSnapshotFailure(
+  db: D1Database,
+  at: string = new Date().toISOString(),
+): Promise<void> {
+  await writeSnapshotFlags(db, [
+    [SNAPSHOT_DIRTY_AT_SETTING, at],
+    [SNAPSHOT_OK_SETTING, false],
+  ]);
 }
 
 async function deleteOldSnapshots(
@@ -687,12 +787,14 @@ export async function writeSnapshot(
 
   invalidateSnapshotMemory(bucket);
   await deleteOldSnapshots(bucket, key).catch(() => undefined);
+  await markSnapshotSuccess(db, snapshot.generatedAt);
 
   return {
     key,
     bytes: bytes(body),
     products: snapshot.products.length,
     truncated: snapshot.truncated,
+    generatedAt: snapshot.generatedAt,
   };
 }
 
@@ -706,11 +808,18 @@ export function scheduleSnapshot(
   if (!executionCtx) return;
 
   executionCtx.waitUntil(
-    writeSnapshot(env.DB, env.IMAGES as unknown as SnapshotBucket).catch(
-      (error: unknown) => {
+    (async () => {
+      // Mark the catalog dirty before the build starts, so a crash or a CPU
+      // termination still leaves the admin warning visible.
+      await markSnapshotDirty(env.DB).catch(() => undefined);
+
+      try {
+        await writeSnapshot(env.DB, env.IMAGES as unknown as SnapshotBucket);
+      } catch (error) {
         console.error('Snapshot refresh failed', error);
-      },
-    ),
+        await markSnapshotFailure(env.DB).catch(() => undefined);
+      }
+    })(),
   );
 }
 

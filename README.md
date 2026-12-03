@@ -109,12 +109,12 @@ GitHub Sync fork is the update path for forks; there is no linked upstream remot
 
 ## Alternative: one-click button (creates a separate copy, no Sync fork)
 
-[![Deploy to Cloudflare](https://deploy.workers.cloudflare.com/button)](https://deploy.workers.cloudflare.com/?url=https://github.com/taxin-404/bdcommerce)
+[![Deploy to Cloudflare](https://deploy.workers.cloudflare.com/button)](https://deploy.workers.cloudflare.com/?url=https://github.com/taxin404/bdcommerce)
 
 Clicking the button makes a separate copy of this repository in your GitHub account and deploys it. It asks for `ADMIN_PASSPHRASE`. It is **not a linked fork**, so GitHub's **Sync fork** does not apply. To update that copy, add the template as a git remote and merge manually:
 
 ```bash
-git remote add upstream https://github.com/taxin-404/bdcommerce.git   # first time only
+git remote add upstream https://github.com/taxin404/bdcommerce.git   # first time only
 git fetch upstream
 git merge upstream/main
 git push
@@ -264,7 +264,7 @@ Worker request budget.
   (`snapshot/catalog-<random-id>.json`, id stored in `settings.snapshot_id`). It
   contains only data the storefront already shows: shop name/theme, public contact
   and social links, delivery zones/fees, wallet payment numbers, home sections,
-  active categories, and up to 2,000 active products / 3 MB. It never contains
+  active categories, and up to 400 active products / 3 MB. It never contains
   fraud settings, tracking ids, secrets, or order/customer data.
 - If D1 fails, a per-isolate **30-second circuit breaker** serves home/shop/product/
   static pages from that snapshot with a “browsing a saved copy” banner. Shop search
@@ -272,7 +272,11 @@ Worker request budget.
   with the saved Messenger/WhatsApp/phone links; admin shows a clear database-
   unavailable notice. API routes return `503 { code: "db_unavailable" }`. Degraded
   pages are `no-store`, so recovery is not delayed by the stale window.
-- The snapshot is created/refreshed by admin writes. After enabling Phase 9 on an
+- The snapshot is created/refreshed by admin writes. It is capped at 400 products because
+  `waitUntil` extends execution time but its CPU still counts toward the Workers Free
+  limit (10 ms/request); the local 400-product build is p50 ~4.4 ms / p95 ~5.3 ms.
+  Admin pages show a warning when the snapshot is stale or the last rewrite failed.
+  After enabling Phase 9 on an
   existing shop, save Settings once to create the first snapshot.
 - Development only: `SIMULATE_D1_FAILURE=1` in `.dev.vars` exercises the degraded
   paths. It is ignored in production.

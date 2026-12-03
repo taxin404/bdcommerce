@@ -246,6 +246,40 @@ describe('Cache API storage', () => {
     expect(cache.deleted).toContain(key);
   });
 
+  it('never stores disallowed paths or admin-cookie requests in either cache path', async () => {
+    const cases = [
+      request('/cart'),
+      request('/checkout'),
+      request('/order/BD1'),
+      request('/orders'),
+      request('/track'),
+      request('/admin'),
+      request('/api/health'),
+      request('/shop', { headers: { cookie: 'admin_session=abc' } }),
+    ];
+
+    for (const candidate of cases) {
+      resetPageCacheForTests();
+      const cache = new FakeCache();
+      expect(
+        await storeCachedPage({ request: candidate, response: htmlResponse(), cache }),
+      ).toBe(false);
+      expect(cache.store.size).toBe(0);
+      expect(await readCachedPage({ request: candidate })).toBeNull();
+    }
+  });
+
+  it('never stores a Set-Cookie response in either cache path', async () => {
+    resetPageCacheForTests();
+    const cache = new FakeCache();
+    const response = htmlResponse('stored');
+    response.headers.set('set-cookie', 'locale=bn');
+
+    expect(await storeCachedPage({ request: request('/shop'), response, cache })).toBe(false);
+    expect(cache.store.size).toBe(0);
+    expect(await readCachedPage({ request: request('/shop') })).toBeNull();
+  });
+
   it('writes a sanitized response and never stores Set-Cookie', async () => {
     const cache = new FakeCache();
     const response = htmlResponse('stored');

@@ -113,10 +113,10 @@ describe.skipIf(process.env.BENCH !== '1')('config CPU benchmark', () => {
     expect(warm.p50).toBeLessThan(cold.p50);
   });
 
-  it('measures a 2,000-product snapshot build', async () => {
+  it('measures a 400-product snapshot build', async () => {
     const { db, sqlite } = createTestDb();
     insertSetting(sqlite, 'name', { en: 'Snapshot Bench', bn: 'স্ন্যাপশট বেঞ্চ' });
-    insertSnapshotCatalog(sqlite, 2_000);
+    insertSnapshotCatalog(sqlite, 400);
 
     // Warm the module and the SQLite page cache.
     await buildSnapshot(db);
@@ -126,11 +126,11 @@ describe.skipIf(process.env.BENCH !== '1')('config CPU benchmark', () => {
       const start = performance.now();
       const snapshot = await buildSnapshot(db);
       samples.push(performance.now() - start);
-      expect(snapshot.products).toHaveLength(2_000);
+      expect(snapshot.products).toHaveLength(400);
     }
 
     console.log(
-      `[cpu] snapshot 2000 products: p50=${percentile(samples, 0.5).toFixed(2)}ms ` +
+      `[cpu] snapshot 400 products: p50=${percentile(samples, 0.5).toFixed(2)}ms ` +
         `p95=${percentile(samples, 0.95).toFixed(2)}ms`,
     );
   });

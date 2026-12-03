@@ -2,8 +2,12 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   buildSnapshot,
   invalidateSnapshotMemory,
+  markSnapshotDirty,
+  markSnapshotFailure,
+  markSnapshotSuccess,
   parseSnapshot,
   PUBLIC_CONFIG_KEYS,
+  readSnapshotStatus,
   readSnapshot,
   scheduleSnapshot,
   SNAPSHOT_MAX_ATTRIBUTES,
@@ -70,7 +74,11 @@ describe('public snapshot', () => {
       orderLimitPerIp24h: 70,
       advancePaymentForFlaggedPhones: true,
     });
-    insertSetting(sqlite, 'smtp_password', 'top-secret-value');
+    insertSetting(sqlite, 'smtp_password', 'private-sentinel-smtp');
+    insertSetting(sqlite, 'admin_only_flag', 'private-sentinel-admin');
+    insertSetting(sqlite, 'snapshot_updated_at', 'private-sentinel-updated');
+    insertSetting(sqlite, 'snapshot_dirty_at', 'private-sentinel-dirty');
+    insertSetting(sqlite, 'snapshot_ok', false);
     insertSetting(sqlite, 'home_sections', [
       { type: 'hero', title: { en: 'Welcome', bn: 'স্বাগতম' } },
     ]);
@@ -78,30 +86,41 @@ describe('public snapshot', () => {
     const snapshot = await buildSnapshot(db, { now: NOW });
     const serialized = JSON.stringify(snapshot);
 
+    expect(Object.keys(snapshot).sort()).toEqual(
+      ['categories', 'config', 'generatedAt', 'products', 'sections', 'truncated', 'version'],
+    );
     expect(Object.keys(snapshot.config).sort()).toEqual([...PUBLIC_CONFIG_KEYS].sort());
-    expect(serialized).not.toContain('fbPixelId');
-    expect(serialized).not.toContain('orderLimitPerPhone24h');
-    expect(serialized).not.toContain('advancePaymentForFlaggedPhones');
-    expect(serialized).not.toContain('top-secret-value');
-    expect(serialized).not.toContain('smtp_password');
-    expect(serialized).not.toContain('snapshot_id');
+    for (const secret of [
+      'fbPixelId',
+      'orderLimitPerPhone24h',
+      'advancePaymentForFlaggedPhones',
+      'private-sentinel-smtp',
+      'private-sentinel-admin',
+      'private-sentinel-updated',
+      'private-sentinel-dirty',
+      'snapshot_id',
+      'snapshot_ok',
+    ]) {
+      expect(serialized).not.toContain(secret);
+    }
     expect(snapshot.config).not.toHaveProperty('tracking');
     expect(snapshot.config).not.toHaveProperty('fraud');
     expect(snapshot.generatedAt).toBe(NOW.toISOString());
   });
 
-  it('caps active products at 2,000, featured first, and marks truncation', async () => {
+  it('caps active products at the free-plan limit, featured first', async () => {
     const { db, sqlite } = createTestDb();
     insertSetting(sqlite, 'name', { en: 'Bulk Shop', bn: 'বাল্ক শপ' });
-    insertBulkProducts(sqlite, 2_005, {
-      featured: (id) => id === 2_005 || id === 2_004,
+    const newest = SNAPSHOT_MAX_PRODUCTS + 5;
+    insertBulkProducts(sqlite, newest, {
+      featured: (id) => id === newest || id === newest - 1,
     });
 
     const snapshot = await buildSnapshot(db, { now: NOW });
 
     expect(snapshot.products).toHaveLength(SNAPSHOT_MAX_PRODUCTS);
-    expect(snapshot.products[0]?.id).toBe(2_005);
-    expect(snapshot.products[1]?.id).toBe(2_004);
+    expect(snapshot.products[0]?.id).toBe(newest);
+    expect(snapshot.products[1]?.id).toBe(newest - 1);
     expect(snapshot.truncated).toBe(true);
   });
 
@@ -141,6 +160,69 @@ describe('public snapshot', () => {
       expect(product.description?.length ?? 0).toBeLessThanOrEqual(SNAPSHOT_MAX_DESCRIPTION);
       expect(product.attributes?.length ?? 0).toBeLessThanOrEqual(SNAPSHOT_MAX_ATTRIBUTES);
     }
+  });
+});
+
+describe('snapshot status flags', () => {
+  it('is stale when missing or failed, fresh after a successful rewrite', async () => {
+    const { db } = createTestDb();
+
+    expect(await readSnapshotStatus(db)).toMatchObject({
+      ok: false,
+      updatedAt: null,
+      stale: true,
+    });
+
+    await markSnapshotDirty(db, '2026-01-01T00:00:01.000Z');
+    expect(await readSnapshotStatus(db)).toMatchObject({
+      ok: false,
+      dirtyAt: '2026-01-01T00:00:01.000Z',
+      stale: true,
+    });
+
+    await markSnapshotSuccess(db, '2026-01-01T00:00:02.000Z');
+    expect(await readSnapshotStatus(db)).toMatchObject({
+      ok: true,
+      updatedAt: '2026-01-01T00:00:02.000Z',
+      stale: false,
+    });
+
+    await markSnapshotDirty(db, '2026-01-01T00:00:03.000Z');
+    expect(await readSnapshotStatus(db)).toMatchObject({ stale: true });
+
+    await markSnapshotSuccess(db, '2026-01-01T00:00:04.000Z');
+    await markSnapshotFailure(db, '2026-01-01T00:00:05.000Z');
+    expect(await readSnapshotStatus(db)).toMatchObject({ ok: false, stale: true });
+  });
+
+  it('records success and failure around a scheduled rewrite', async () => {
+    const { db, sqlite } = createTestDb();
+    insertProduct(sqlite, { id: 1, title: 'Status product', price: 100 });
+    const bucket = new FakeSnapshotBucket();
+
+    const waits: Promise<unknown>[] = [];
+    scheduleSnapshot({ DB: db, IMAGES: bucket } as unknown as Env, {
+      waitUntil(promise) {
+        waits.push(promise);
+      },
+    });
+    await Promise.all(waits);
+
+    expect(await readSnapshotStatus(db)).toMatchObject({ ok: true, stale: false });
+
+    const failing = new FakeSnapshotBucket();
+    failing.put = async () => {
+      throw new Error('R2 unavailable');
+    };
+    const failingWaits: Promise<unknown>[] = [];
+    scheduleSnapshot({ DB: db, IMAGES: failing } as unknown as Env, {
+      waitUntil(promise) {
+        failingWaits.push(promise);
+      },
+    });
+    await Promise.all(failingWaits);
+
+    expect(await readSnapshotStatus(db)).toMatchObject({ ok: false, stale: true });
   });
 });
 

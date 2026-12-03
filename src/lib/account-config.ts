@@ -44,5 +44,6 @@ export function googleRedirectUri(origin: string): string {
 export function safeNextPath(value: string | null | undefined): string {
   if (!value || !value.startsWith('/') || value.startsWith('//')) return '/account';
   if (value.includes('\\') || value.includes('://')) return '/account';
+  if (/[\u0000-\u001f\u007f]/.test(value)) return '/account';
   return value.slice(0, 300);
 }

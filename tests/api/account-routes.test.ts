@@ -86,6 +86,61 @@ describe('customer account routes', () => {
     expect(customer).toEqual({ email: 'google@example.com', google_sub: 'google-sub-1' });
   });
 
+  it('rejects a Google state mismatch without calling Google', async () => {
+    setup();
+    const fetchMock = vi.fn();
+    vi.stubGlobal('fetch', fetchMock);
+
+    const response = await app.request(
+      '/api/account/google/callback?state=WRONG&code=CODE',
+      { headers: { cookie: 'bd_oauth_state=EXPECTED|%2Faccount' } },
+      env(),
+    );
+
+    expect(response.status).toBe(303);
+    expect(response.headers.get('location')).toBe('/account/login?error=google_failed');
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
+
+  it('rejects an unverified Google email', async () => {
+    setup();
+    vi.stubGlobal(
+      'fetch',
+      vi
+        .fn()
+        .mockResolvedValueOnce(
+          new Response(JSON.stringify({ access_token: 'access-token' }), {
+            status: 200,
+            headers: { 'content-type': 'application/json' },
+          }),
+        )
+        .mockResolvedValueOnce(
+          new Response(
+            JSON.stringify({
+              sub: 'google-sub-1',
+              email: 'google@example.com',
+              name: 'Google User',
+              email_verified: false,
+            }),
+            { status: 200, headers: { 'content-type': 'application/json' } },
+          ),
+        ),
+    );
+
+    const response = await app.request(
+      '/api/account/google/callback?state=STATE&code=CODE',
+      { headers: { cookie: 'bd_oauth_state=STATE|%2Faccount' } },
+      env(),
+    );
+    expect(response.status).toBe(303);
+    expect(response.headers.get('location')).toBe('/account/login?error=google_failed');
+    expect(
+      (environment!.sqlite.prepare('SELECT COUNT(*) AS count FROM customers').get() as {
+        count: number;
+      }).count,
+    ).toBe(0);
+  });
+
   it('creates and consumes a single-use email magic link', async () => {
     setup();
     let sentBody = '';
@@ -107,14 +162,42 @@ describe('customer account routes', () => {
     );
     expect(start.status).toBe(200);
     const token = sentBody.match(/token=([a-f0-9]{64})/)?.[1];
+    const nonce = start.headers.get('set-cookie')?.match(/bd_login_nonce=([a-f0-9]{64})/)?.[1];
     expect(token).toBeTruthy();
+    expect(nonce).toBeTruthy();
+
+    const wrongNonce = await app.request(
+      '/api/account/email/verify',
+      {
+        method: 'POST',
+        headers: { 'content-type': 'application/x-www-form-urlencoded' },
+        body: new URLSearchParams({ token: token!, nonce: 'f'.repeat(64) }).toString(),
+      },
+      env(),
+    );
+    expect(wrongNonce.status).toBe(303);
+    expect(wrongNonce.headers.get('location')).toBe('/account/login?error=email_invalid');
+
+    const crossOrigin = await app.request(
+      '/api/account/email/verify',
+      {
+        method: 'POST',
+        headers: {
+          'content-type': 'application/x-www-form-urlencoded',
+          origin: 'https://evil.example',
+        },
+        body: new URLSearchParams({ token: token!, nonce: nonce! }).toString(),
+      },
+      env(),
+    );
+    expect(crossOrigin.status).toBe(403);
 
     const verify = await app.request(
       '/api/account/email/verify',
       {
         method: 'POST',
         headers: { 'content-type': 'application/x-www-form-urlencoded' },
-        body: new URLSearchParams({ token: token! }).toString(),
+        body: new URLSearchParams({ token: token!, nonce: nonce! }).toString(),
       },
       env(),
     );
@@ -128,7 +211,7 @@ describe('customer account routes', () => {
       {
         method: 'POST',
         headers: { 'content-type': 'application/x-www-form-urlencoded' },
-        body: new URLSearchParams({ token: token! }).toString(),
+        body: new URLSearchParams({ token: token!, nonce: nonce! }).toString(),
       },
       env(),
     );
@@ -214,6 +297,67 @@ describe('customer account routes', () => {
       env(),
     );
     expect(remove.status).toBe(200);
+  });
+
+  it('does not attach a customer when accounts are disabled', async () => {
+    setup();
+    insertSetting(environment!.sqlite, 'accounts', {
+      enabled: false,
+      google_client_id: '',
+      magic_link_enabled: false,
+      email_from: '',
+    });
+    const customer = await environment!.db
+      .prepare(
+        `INSERT INTO customers (email, name, google_sub, created_at, updated_at)
+         VALUES ('disabled@example.com', 'Disabled', NULL, '2026-01-01T00:00:00Z', '2026-01-01T00:00:00Z')`,
+      )
+      .run();
+    const customerId = Number(customer.meta.last_row_id);
+    insertProduct(environment!.sqlite, {
+      id: 1,
+      title: 'Item',
+      price: 1000,
+      variants: [{ id: 11, title: 'M', stock: 10 }],
+    });
+    const { createCustomerToken } = await import('../../src/lib/customer-auth');
+    const token = await createCustomerToken({
+      passphrase: 'test-passphrase-at-least-16',
+      session: { id: customerId, email: 'disabled@example.com', name: 'Disabled' },
+    });
+
+    const response = await app.request(
+      '/api/checkout',
+      {
+        ...jsonRequest(checkoutBody([{ product_id: 1, variant_id: 11, qty: 1 }])),
+        headers: { 'content-type': 'application/json', cookie: `bd_customer=${token}` },
+      },
+      env(),
+    );
+    expect(response.status).toBe(201);
+    expect(
+      (
+        environment!.sqlite.prepare('SELECT customer_id FROM orders LIMIT 1').get() as {
+          customer_id: number | null;
+        }
+      ).customer_id,
+    ).toBeNull();
+  });
+
+  it('returns 404 when account APIs are disabled', async () => {
+    setup();
+    insertSetting(environment!.sqlite, 'accounts', {
+      enabled: false,
+      google_client_id: '',
+      magic_link_enabled: false,
+      email_from: '',
+    });
+    const response = await app.request(
+      '/api/account/addresses',
+      { headers: { cookie: 'bd_customer=anything' } },
+      env(),
+    );
+    expect(response.status).toBe(404);
   });
 
   it('attaches a signed-in customer to a new checkout order', async () => {

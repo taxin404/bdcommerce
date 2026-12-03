@@ -23,7 +23,9 @@ const locale = resolveLocale(
   Astro.cookies.get('locale')?.value,
 );
 const token = Astro.url.searchParams.get('token') ?? '';
+const nonce = Astro.cookies.get('bd_login_nonce')?.value ?? '';
 Astro.response.headers.set('Cache-Control', 'no-store');
+Astro.response.headers.set('Referrer-Policy', 'no-referrer');
 const shopName = config.name[locale] || config.name.en;
 ---
 
@@ -35,11 +37,12 @@ const shopName = config.name[locale] || config.name.en;
 >
   <div class="card mx-auto max-w-md p-6">
     <h1 class="text-xl font-semibold">{t(locale, 'account.verifyTitle')}</h1>
-    {token ? (
+    {token && nonce ? (
       <>
         <p class="text-muted mt-2 text-sm">{t(locale, 'account.verifyText')}</p>
         <form method="post" action="/api/account/email/verify" class="mt-4">
           <input type="hidden" name="token" value={token} />
+          <input type="hidden" name="nonce" value={nonce} />
           <button type="submit" class="btn-primary w-full px-4 py-2 text-sm">
             {t(locale, 'account.verifyButton')}
           </button>
@@ -47,7 +50,7 @@ const shopName = config.name[locale] || config.name.en;
       </>
     ) : (
       <p class="mt-3 text-sm" role="alert" style="color:var(--color-danger)">
-        {t(locale, 'account.emailInvalid')}
+        {t(locale, token ? 'account.verifySameBrowser' : 'account.emailInvalid')}
       </p>
     )}
   </div>

@@ -26,7 +26,7 @@ describe('Meta Pixel configuration', () => {
   it('renders the Pixel script only behind the pixelId gate', () => {
     const layout = readFileSync('src/layouts/StorefrontLayout.astro', 'utf8');
     expect(layout).toContain('const pixelId = pixelIdFromConfig(config);');
-    expect(layout).toMatch(/pixelId && \(/);
+    expect(layout).toMatch(/trackPixel && \(/);
     expect(layout).toContain("fbq('init', pixelId)");
   });
 

@@ -41,6 +41,13 @@
           "primaryKey": false,
           "notNull": false,
           "autoincrement": false
+        },
+        "nonce_hash": {
+          "name": "nonce_hash",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
         }
       },
       "indexes": {
@@ -49,6 +56,13 @@
           "columns": [
             "email",
             "\"created_at\" desc"
+          ],
+          "isUnique": false
+        },
+        "idx_login_tokens_expires": {
+          "name": "idx_login_tokens_expires",
+          "columns": [
+            "expires_at"
           ],
           "isUnique": false
         }
@@ -118,13 +132,6 @@
             "google_sub"
           ],
           "isUnique": true
-        },
-        "idx_customers_google_sub": {
-          "name": "idx_customers_google_sub",
-          "columns": [
-            "google_sub"
-          ],
-          "isUnique": false
         }
       },
       "foreignKeys": {},

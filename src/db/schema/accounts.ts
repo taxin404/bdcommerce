@@ -11,7 +11,7 @@ export const customers = sqliteTable(
     createdAt: text('created_at').notNull(),
     updatedAt: text('updated_at').notNull(),
   },
-  (table) => [index('idx_customers_google_sub').on(table.googleSub)],
+  () => [],
 );
 
 export const savedAddresses = sqliteTable(
@@ -40,9 +40,13 @@ export const customerLoginTokens = sqliteTable(
   {
     tokenHash: text('token_hash').primaryKey(),
     email: text('email').notNull(),
+    nonceHash: text('nonce_hash'),
     expiresAt: text('expires_at').notNull(),
     createdAt: text('created_at').notNull(),
     usedAt: text('used_at'),
   },
-  (table) => [index('idx_login_tokens_email').on(table.email, desc(table.createdAt))],
+  (table) => [
+    index('idx_login_tokens_email').on(table.email, desc(table.createdAt)),
+    index('idx_login_tokens_expires').on(table.expiresAt),
+  ],
 );

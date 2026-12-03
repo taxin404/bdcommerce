@@ -1,4 +1,6 @@
+import { zValidator } from '@hono/zod-validator';
 import { Hono, type Context } from 'hono';
+import { z } from 'zod';
 import { loadConfig } from '../../lib/config';
 import {
   googleRedirectUri,
@@ -25,10 +27,42 @@ import {
 } from '../../lib/customers';
 import { sendMagicLinkEmail } from '../../lib/email';
 import { parseCookieHeader } from '../../lib/auth';
+import { isAllowedOrigin } from '../../lib/http';
 import { hitRateLimit, rateLimitKey } from '../../lib/rate-limit';
 
 type AccountContext = Context<{ Bindings: Env }>;
 const OAUTH_STATE_COOKIE = 'bd_oauth_state';
+const LOGIN_NONCE_COOKIE = 'bd_login_nonce';
+const tokenPattern = /^[a-f0-9]{64}$/i;
+
+const emailStartSchema = z.object({
+  email: z.string().trim().max(200),
+  locale: z.enum(['bn', 'en']).optional(),
+});
+const emailVerifySchema = z.object({
+  token: z.string().regex(tokenPattern),
+  nonce: z.string().regex(tokenPattern),
+});
+const claimSchema = z.object({
+  order_number: z
+    .string()
+    .trim()
+    .min(6)
+    .max(32)
+    .regex(/^[A-Za-z0-9]+$/),
+  phone: z.string().trim().min(11).max(20),
+});
+const addressSchema = z.object({
+  label: z.string().trim().max(40).optional().nullable(),
+  name: z.string().trim().min(2).max(100),
+  phone: z.string().trim().min(11).max(20),
+  division: z.string().trim().max(80).optional().nullable(),
+  district: z.string().trim().max(80).optional().nullable(),
+  upazila: z.string().trim().max(80).optional().nullable(),
+  address: z.string().trim().min(5).max(500),
+  is_default: z.boolean().optional(),
+});
+const addressIdSchema = z.object({ id: z.coerce.number().int().positive() });
 
 function secureRequest(c: AccountContext): boolean {
   return new URL(c.req.url).protocol === 'https:';
@@ -78,6 +112,7 @@ accountRoutes.get('/google/start', async (c) => {
   } catch {
     return c.redirect('/account/login?error=unavailable', 303);
   }
+  if (!config.accounts.enabled) return c.redirect('/404', 303);
   const google = readGoogleAccountConfig(c.env, config);
   if (!google) return c.redirect('/account/login?error=google_unavailable', 303);
 
@@ -105,7 +140,7 @@ accountRoutes.get('/google/callback', async (c) => {
   if (!expectedState || expectedState !== state) {
     return c.redirect('/account/login?error=google_failed', 303);
   }
-  const next = safeNextPath(encodedNext ? decodeURIComponent(encodedNext) : '/account');
+  const next = safeNextPath(encodedNext ?? '/account');
 
   let config;
   try {
@@ -113,6 +148,7 @@ accountRoutes.get('/google/callback', async (c) => {
   } catch {
     return c.redirect('/account/login?error=unavailable', 303);
   }
+  if (!config.accounts.enabled) return c.redirect('/404', 303);
   const google = readGoogleAccountConfig(c.env, config);
   const code = c.req.query('code');
   if (!google || !code) return c.redirect('/account/login?error=google_failed', 303);
@@ -167,52 +203,61 @@ accountRoutes.get('/google/callback', async (c) => {
   return c.redirect(next, 303);
 });
 
-accountRoutes.post('/email/start', async (c) => {
-  const ip = c.req.header('cf-connecting-ip')?.trim() || null;
-  if (ip && !hitRateLimit(rateLimitKey('account-email', ip), 5, 15 * 60_000).allowed) {
-    return c.json({ ok: false, error: { code: 'rate_limited' } }, 429);
-  }
-
+accountRoutes.post('/email/start', zValidator('json', emailStartSchema), async (c) => {
+  if (!isAllowedOrigin(c.req.raw)) return c.json({ ok: false, error: { code: 'bad_origin' } }, 403);
+  const input = c.req.valid('json');
   let config;
   try {
     config = await loadConfig(c.env.DB);
   } catch {
     return c.json({ ok: false, error: { code: 'db_unavailable' } }, 503);
   }
+  if (!config.accounts.enabled) {
+    return c.json({ ok: false, error: { code: 'not_found' } }, 404);
+  }
   const emailConfig = readEmailAccountConfig(c.env, config);
   if (!emailConfig) {
     return c.json({ ok: false, error: { code: 'email_unavailable' } }, 400);
   }
 
-  let body: unknown;
-  try {
-    body = await c.req.json();
-  } catch {
-    return c.json({ ok: false, error: { code: 'invalid_request' } }, 400);
+  const ip = c.req.header('cf-connecting-ip')?.trim() || null;
+  if (ip && !hitRateLimit(rateLimitKey('account-email-ip', ip), 5, 15 * 60_000).allowed) {
+    return c.json({ ok: false, error: { code: 'rate_limited' } }, 429);
   }
-  const rawEmail =
-    typeof body === 'object' && body !== null && !Array.isArray(body)
-      ? (body as Record<string, unknown>).email
-      : null;
-  const email = typeof rawEmail === 'string' ? normalizeEmail(rawEmail) : null;
+  const email = normalizeEmail(input.email);
   if (!email) return c.json({ ok: false, error: { code: 'invalid_email' } }, 400);
-  if (ip && !hitRateLimit(rateLimitKey(`account-email-${email}`, ip), 3, 15 * 60_000).allowed) {
+  if (!hitRateLimit(rateLimitKey('account-email-global', email), 5, 15 * 60_000).allowed) {
+    return c.json({ ok: false, error: { code: 'rate_limited' } }, 429);
+  }
+  if (ip && !hitRateLimit(rateLimitKey('account-email-pair', `${ip}:${email}`), 3, 15 * 60_000).allowed) {
     return c.json({ ok: false, error: { code: 'rate_limited' } }, 429);
   }
 
   let token: string;
+  let nonce: string;
   try {
-    ({ token } = await createEmailLoginToken({ db: c.env.DB, email }));
+    ({ token, nonce } = await createEmailLoginToken({ db: c.env.DB, email }));
   } catch {
     return c.json({ ok: false, error: { code: 'db_unavailable' } }, 503);
   }
+
+  // Bind the one-time token to the browser that requested it. This blocks
+  // login CSRF: a victim cannot complete a token minted in an attacker's
+  // browser because the HttpOnly nonce cookie is different.
+  c.header(
+    'Set-Cookie',
+    `${LOGIN_NONCE_COOKIE}=${nonce}; Path=/; Max-Age=900; HttpOnly; SameSite=Lax${secureRequest(c) ? '; Secure' : ''}`,
+  );
+
+  const locale = input.locale ?? config.locale.default;
   const link = `${new URL(c.req.url).origin}/account/verify?token=${token}`;
   const sent = await sendMagicLinkEmail({
     apiKey: emailConfig.apiKey,
     from: emailConfig.from,
     to: email,
     link,
-    shopName: config.name.en || config.name.bn,
+    locale,
+    shopName: config.name[locale] || config.name.en,
   });
   if (!sent.ok) {
     return c.json({ ok: false, error: { code: 'email_unavailable' } }, 503);
@@ -220,37 +265,57 @@ accountRoutes.post('/email/start', async (c) => {
   return c.json({ ok: true });
 });
 
-accountRoutes.post('/email/verify', async (c) => {
-  let token = '';
-  try {
-    const body = await c.req.parseBody();
-    if (typeof body.token === 'string') token = body.token;
-  } catch {
-    // The verify page posts a form; a malformed body is invalid.
-  }
-  let email: string | null = null;
-  try {
-    email = await consumeEmailLoginToken({ db: c.env.DB, token });
-  } catch {
-    return c.redirect('/account/login?error=unavailable', 303);
-  }
-  if (!email) return c.redirect('/account/login?error=email_invalid', 303);
+accountRoutes.post(
+  '/email/verify',
+  zValidator('form', emailVerifySchema, (result, c) => {
+    if (!result.success) return c.json({ ok: false, error: { code: 'invalid_request' } }, 400);
+  }),
+  async (c) => {
+    if (!isAllowedOrigin(c.req.raw)) {
+      return c.json({ ok: false, error: { code: 'bad_origin' } }, 403);
+    }
+    let config;
+    try {
+      config = await loadConfig(c.env.DB);
+    } catch {
+      return c.redirect('/account/login?error=unavailable', 303);
+    }
+    if (!config.accounts.enabled) return c.redirect('/404', 303);
 
-  const customer = await findOrCreateEmailCustomer({ db: c.env.DB, email });
-  if (!customer) return c.redirect('/account/login?error=unavailable', 303);
-  await setCustomerSession(c, customer);
-  return c.redirect('/account', 303);
-});
+    const token = (c.req.valid('form') as { token: string }).token;
+    const nonce = (c.req.valid('form') as { nonce: string }).nonce;
+    let email: string | null = null;
+    try {
+      email = await consumeEmailLoginToken({ db: c.env.DB, token, nonce });
+    } catch {
+      return c.redirect('/account/login?error=unavailable', 303);
+    }
+    if (!email) return c.redirect('/account/login?error=email_invalid', 303);
+
+    const customer = await findOrCreateEmailCustomer({ db: c.env.DB, email });
+    if (!customer) return c.redirect('/account/login?error=unavailable', 303);
+    await setCustomerSession(c, customer);
+    return c.redirect('/account', 303);
+  },
+);
 
 accountRoutes.post('/logout', (c) => {
-  c.header(
-    'Set-Cookie',
-    serializeClearedCustomerCookie(secureRequest(c)),
-  );
+  if (!isAllowedOrigin(c.req.raw)) return c.json({ ok: false, error: { code: 'bad_origin' } }, 403);
+  c.header('Set-Cookie', serializeClearedCustomerCookie(secureRequest(c)));
   return c.json({ ok: true });
 });
 
-accountRoutes.post('/claim', async (c) => {
+accountRoutes.post('/claim', zValidator('json', claimSchema), async (c) => {
+  if (!isAllowedOrigin(c.req.raw)) return c.json({ ok: false, error: { code: 'bad_origin' } }, 403);
+  let config;
+  try {
+    config = await loadConfig(c.env.DB);
+  } catch {
+    return c.json({ ok: false, error: { code: 'db_unavailable' } }, 503);
+  }
+  if (!config.accounts.enabled) {
+    return c.json({ ok: false, error: { code: 'not_found' } }, 404);
+  }
   const session = await readCustomerSession(c.req.raw, c.env);
   if (!session) return c.json({ ok: false, error: { code: 'unauthorized' } }, 401);
 
@@ -259,27 +324,12 @@ accountRoutes.post('/claim', async (c) => {
     return c.json({ ok: false, error: { code: 'rate_limited' } }, 429);
   }
 
-  let body: unknown;
-  try {
-    body = await c.req.json();
-  } catch {
-    return c.json({ ok: false, error: { code: 'invalid_request' } }, 400);
-  }
-  const record =
-    typeof body === 'object' && body !== null && !Array.isArray(body)
-      ? (body as Record<string, unknown>)
-      : {};
-  const number = typeof record.order_number === 'string' ? record.order_number : '';
-  const phone = typeof record.phone === 'string' ? record.phone : '';
-  if (!number || !phone) {
-    return c.json({ ok: false, error: { code: 'invalid_request' } }, 400);
-  }
-
+  const input = c.req.valid('json');
   const result = await claimOrder({
     db: c.env.DB,
     customerId: session.id,
-    number,
-    phone,
+    number: input.order_number,
+    phone: input.phone,
   });
   if (result.ok) return c.json({ ok: true, data: { state: result.state } });
   const status = result.code === 'not_found' ? 404 : result.code === 'other_customer' ? 409 : 403;
@@ -287,55 +337,80 @@ accountRoutes.post('/claim', async (c) => {
 });
 
 accountRoutes.get('/addresses', async (c) => {
+  let config;
+  try {
+    config = await loadConfig(c.env.DB);
+  } catch {
+    return c.json({ ok: false, error: { code: 'db_unavailable' } }, 503);
+  }
+  if (!config.accounts.enabled) {
+    return c.json({ ok: false, error: { code: 'not_found' } }, 404);
+  }
   const session = await readCustomerSession(c.req.raw, c.env);
   if (!session) return c.json({ ok: false, error: { code: 'unauthorized' } }, 401);
   const addresses = await listAddresses(c.env.DB, session.id);
   return c.json({ ok: true, data: { addresses } });
 });
 
-accountRoutes.post('/addresses', async (c) => {
+accountRoutes.post('/addresses', zValidator('json', addressSchema), async (c) => {
+  if (!isAllowedOrigin(c.req.raw)) return c.json({ ok: false, error: { code: 'bad_origin' } }, 403);
+  let config;
+  try {
+    config = await loadConfig(c.env.DB);
+  } catch {
+    return c.json({ ok: false, error: { code: 'db_unavailable' } }, 503);
+  }
+  if (!config.accounts.enabled) {
+    return c.json({ ok: false, error: { code: 'not_found' } }, 404);
+  }
   const session = await readCustomerSession(c.req.raw, c.env);
   if (!session) return c.json({ ok: false, error: { code: 'unauthorized' } }, 401);
 
-  let body: unknown;
-  try {
-    body = await c.req.json();
-  } catch {
-    return c.json({ ok: false, error: { code: 'invalid_request' } }, 400);
-  }
-  const record =
-    typeof body === 'object' && body !== null && !Array.isArray(body)
-      ? (body as Record<string, unknown>)
-      : {};
-  const address = {
-    label: typeof record.label === 'string' ? record.label : null,
-    name: typeof record.name === 'string' ? record.name : '',
-    phone: typeof record.phone === 'string' ? record.phone : '',
-    division: typeof record.division === 'string' ? record.division : null,
-    district: typeof record.district === 'string' ? record.district : null,
-    upazila: typeof record.upazila === 'string' ? record.upazila : null,
-    address: typeof record.address === 'string' ? record.address : '',
-    isDefault: record.is_default === true,
-  };
+  const input = c.req.valid('json');
   const saved = await addAddress({
     db: c.env.DB,
     customerId: session.id,
-    address,
+    address: {
+      label: input.label ?? null,
+      name: input.name,
+      phone: input.phone,
+      division: input.division ?? null,
+      district: input.district ?? null,
+      upazila: input.upazila ?? null,
+      address: input.address,
+      isDefault: input.is_default ?? false,
+    },
   });
   if (!saved) return c.json({ ok: false, error: { code: 'invalid_address' } }, 400);
   return c.json({ ok: true, data: { address: saved } }, 201);
 });
 
-accountRoutes.delete('/addresses/:id', async (c) => {
-  const session = await readCustomerSession(c.req.raw, c.env);
-  if (!session) return c.json({ ok: false, error: { code: 'unauthorized' } }, 401);
-  const id = Number(c.req.param('id'));
-  if (!Number.isSafeInteger(id) || id <= 0) {
-    return c.json({ ok: false, error: { code: 'invalid_request' } }, 400);
-  }
-  const deleted = await deleteAddress({ db: c.env.DB, customerId: session.id, id });
-  if (!deleted) return c.json({ ok: false, error: { code: 'not_found' } }, 404);
-  return c.json({ ok: true });
-});
+accountRoutes.delete(
+  '/addresses/:id',
+  zValidator('param', addressIdSchema, (result, c) => {
+    if (!result.success) return c.json({ ok: false, error: { code: 'invalid_request' } }, 400);
+  }),
+  async (c) => {
+    if (!isAllowedOrigin(c.req.raw)) return c.json({ ok: false, error: { code: 'bad_origin' } }, 403);
+    let config;
+    try {
+      config = await loadConfig(c.env.DB);
+    } catch {
+      return c.json({ ok: false, error: { code: 'db_unavailable' } }, 503);
+    }
+    if (!config.accounts.enabled) {
+      return c.json({ ok: false, error: { code: 'not_found' } }, 404);
+    }
+    const session = await readCustomerSession(c.req.raw, c.env);
+    if (!session) return c.json({ ok: false, error: { code: 'unauthorized' } }, 401);
+    const deleted = await deleteAddress({
+      db: c.env.DB,
+      customerId: session.id,
+      id: c.req.valid('param').id,
+    });
+    if (!deleted) return c.json({ ok: false, error: { code: 'not_found' } }, 404);
+    return c.json({ ok: true });
+  },
+);
 
 export { CUSTOMER_COOKIE_NAME };

@@ -72,6 +72,41 @@ describe('customer service', () => {
     db.close();
   });
 
+  it('enforces address ownership and the ten-address limit', async () => {
+    const db = createTestDb();
+    const owner = await findOrCreateEmailCustomer({ db: db.db, email: 'owner@example.com' });
+    const other = await findOrCreateEmailCustomer({ db: db.db, email: 'other@example.com' });
+    const address = await addAddress({
+      db: db.db,
+      customerId: owner!.id,
+      address: { name: 'Owner', phone: '01712345678', address: 'House 1, Savar' },
+    });
+    expect(address).not.toBeNull();
+    expect(await deleteAddress({ db: db.db, customerId: other!.id, id: address!.id })).toBe(false);
+
+    for (let index = 0; index < 9; index += 1) {
+      expect(
+        await addAddress({
+          db: db.db,
+          customerId: owner!.id,
+          address: {
+            name: `Owner ${index}`,
+            phone: '01712345678',
+            address: `House ${index + 2}, Savar`,
+          },
+        }),
+      ).not.toBeNull();
+    }
+    expect(
+      await addAddress({
+        db: db.db,
+        customerId: owner!.id,
+        address: { name: 'Owner 11', phone: '01712345678', address: 'House 11, Savar' },
+      }),
+    ).toBeNull();
+    db.close();
+  });
+
   it('links Google to an existing email customer and stores addresses', async () => {
     const db = createTestDb();
     const email = await findOrCreateEmailCustomer({ db: db.db, email: 'a@example.com' });

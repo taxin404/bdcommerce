@@ -38,11 +38,26 @@ function base64UrlToBytes(value: string): Uint8Array<ArrayBuffer> {
   return bytes;
 }
 
+const CUSTOMER_SESSION_INFO = encoder.encode('bdcommerce/customer-session/v1');
+const CUSTOMER_SESSION_SALT = encoder.encode('bdcommerce/customer-session-salt/v1');
+
 async function signingKey(passphrase: string): Promise<CryptoKey> {
-  return crypto.subtle.importKey(
+  const baseKey = await crypto.subtle.importKey(
     'raw',
-    encoder.encode(`bdcommerce/customer-session/v1:${passphrase}`),
-    { name: 'HMAC', hash: 'SHA-256' },
+    encoder.encode(passphrase),
+    'HKDF',
+    false,
+    ['deriveKey'],
+  );
+  return crypto.subtle.deriveKey(
+    {
+      name: 'HKDF',
+      hash: 'SHA-256',
+      salt: CUSTOMER_SESSION_SALT,
+      info: CUSTOMER_SESSION_INFO,
+    },
+    baseKey,
+    { name: 'HMAC', hash: 'SHA-256', length: 256 },
     false,
     ['sign', 'verify'],
   );

@@ -40,6 +40,7 @@ const [orders, addresses] = await Promise.all([
   listAddresses(env.DB, customer.id),
 ]);
 Astro.response.headers.set('Cache-Control', 'no-store');
+Astro.response.headers.set('Referrer-Policy', 'no-referrer');
 const shopName = config.name[locale] || config.name.en;
 const money = (amount: number) =>
   formatBdt(amount, {
@@ -100,6 +101,8 @@ const statusKey = (status: string) => `order.status${status.charAt(0).toUpperCas
 
       <form
         id="account-claim-form"
+        method="post"
+        action="/account"
         class="mt-5 grid gap-2 rounded border border-[var(--color-border)] p-3 sm:grid-cols-[1fr_1fr_auto]"
         data-ok={t(locale, 'account.claimOk')}
         data-failed={t(locale, 'account.claimFailed')}
@@ -151,6 +154,8 @@ const statusKey = (status: string) => `order.status${status.charAt(0).toUpperCas
 
       <form
         id="account-address-form"
+        method="post"
+        action="/account"
         class="mt-5 grid gap-2 sm:grid-cols-2"
         data-ok={t(locale, 'account.addressAdded')}
         data-failed={t(locale, 'account.addressFailed')}
@@ -262,9 +267,17 @@ const statusKey = (status: string) => `order.status${status.charAt(0).toUpperCas
       });
     });
 
-    document.getElementById('account-logout')?.addEventListener('click', async () => {
-      await fetch('/api/account/logout', { method: 'POST' }).catch(() => undefined);
-      window.location.assign('/');
+    const logout = document.getElementById('account-logout') as HTMLButtonElement | null;
+    logout?.addEventListener('click', async () => {
+      logout.disabled = true;
+      try {
+        const response = await fetch('/api/account/logout', { method: 'POST' });
+        if (!response.ok) throw new Error('logout failed');
+        window.location.assign('/');
+      } catch {
+        logout.disabled = false;
+        window.alert(logout.dataset.failed ?? '');
+      }
     });
   </script>
 </StorefrontLayout>

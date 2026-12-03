@@ -101,7 +101,7 @@ if (!unavailable) {
     } catch {
       unavailable = true;
     }
-  } else {
+  } else if (config.accounts.enabled) {
     const customerSession = await readCustomerSession(Astro.request, env).catch(() => null);
     if (customerSession) {
       try {

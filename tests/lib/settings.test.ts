@@ -58,6 +58,39 @@ describe('settings merge', () => {
     expect(() => settingsUpdateSchema.parse({ unknown: true })).toThrow();
   });
 
+  it('validates account settings', () => {
+    expect(
+      settingsUpdateSchema.parse({
+        accounts: {
+          enabled: true,
+          google_client_id: '123-abc.apps.googleusercontent.com',
+          magic_link_enabled: true,
+          email_from: 'shop@example.com',
+        },
+      }).accounts?.enabled,
+    ).toBe(true);
+    expect(() =>
+      settingsUpdateSchema.parse({
+        accounts: {
+          enabled: true,
+          google_client_id: 'not-a-google-client',
+          magic_link_enabled: false,
+          email_from: '',
+        },
+      }),
+    ).toThrow();
+    expect(() =>
+      settingsUpdateSchema.parse({
+        accounts: {
+          enabled: true,
+          google_client_id: '',
+          magic_link_enabled: true,
+          email_from: 'not-an-email',
+        },
+      }),
+    ).toThrow();
+  });
+
   it('requires a number when a wallet is enabled', () => {
     expect(() =>
       settingsUpdateSchema.parse({

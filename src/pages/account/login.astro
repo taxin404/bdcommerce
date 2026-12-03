@@ -41,6 +41,7 @@ const errorText =
   }[error] ?? '';
 const sent = Astro.url.searchParams.get('sent') === '1';
 Astro.response.headers.set('Cache-Control', 'no-store');
+Astro.response.headers.set('Referrer-Policy', 'no-referrer');
 const shopName = config.name[locale] || config.name.en;
 ---
 
@@ -75,11 +76,14 @@ const shopName = config.name[locale] || config.name.en;
     {email && (
       <form
         id="account-email-form"
+        method="post"
+        action="/account/login"
         class="mt-5 space-y-2"
         data-too-many={t(locale, 'account.rateLimited')}
         data-failed={t(locale, 'account.emailFailed')}
         data-sent={t(locale, 'account.emailSentShort')}
         data-working={t(locale, 'account.working')}
+        data-locale={locale}
       >
         <label class="block text-sm">
           <span class="mb-1 block font-medium">{t(locale, 'account.email')}</span>
@@ -116,7 +120,7 @@ const shopName = config.name[locale] || config.name.en;
         const response = await fetch('/api/account/email/start', {
           method: 'POST',
           headers: { 'content-type': 'application/json' },
-          body: JSON.stringify({ email }),
+          body: JSON.stringify({ email, locale: form.dataset.locale }),
         });
         const payload = (await response.json().catch(() => null)) as {
           ok?: boolean;

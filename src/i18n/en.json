@@ -902,6 +902,7 @@
     "emailSentShort": "Check your inbox for the sign-in link.",
     "verifyTitle": "Sign in",
     "verifyText": "Click the button to finish signing in.",
-    "verifyButton": "Sign in"
+    "verifyButton": "Sign in",
+    "verifySameBrowser": "Open this link in the same browser where you requested it."
   }
 }

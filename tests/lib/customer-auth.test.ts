@@ -2,6 +2,8 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import {
   createCustomerToken,
   readCustomerSession,
+  serializeClearedCustomerCookie,
+  serializeCustomerCookie,
   verifyCustomerToken,
 } from '../../src/lib/customer-auth';
 
@@ -48,5 +50,16 @@ describe('customer session token', () => {
     expect(await readCustomerSession(request, { ADMIN_PASSPHRASE: passphrase })).toMatchObject({
       id: 7,
     });
+  });
+
+  it('sets hardened cookie attributes and clears with Max-Age=0', () => {
+    const cookie = serializeCustomerCookie({ token: 'token', secure: true });
+    expect(cookie).toContain('HttpOnly');
+    expect(cookie).toContain('SameSite=Lax');
+    expect(cookie).toContain('Secure');
+    expect(cookie).toContain('Path=/');
+    const cleared = serializeClearedCustomerCookie(false);
+    expect(cleared).toContain('Max-Age=0');
+    expect(cleared).not.toContain('Secure');
   });
 });

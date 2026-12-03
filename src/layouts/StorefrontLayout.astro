@@ -54,6 +54,9 @@ const ogImageType = (() => {
   return null;
 })();
 const pixelId = pixelIdFromConfig(config);
+// Login/verification pages can contain one-time tokens in the query string.
+// Never send those URLs to Meta or any third-party pixel.
+const trackPixel = Boolean(pixelId) && !Astro.url.pathname.startsWith('/account');
 const searchQuery = Astro.url.pathname === '/shop' ? (Astro.url.searchParams.get('q') ?? '') : '';
 const hasContact = Boolean(config.contact.phone || config.contact.email);
 const socials = [
@@ -108,7 +111,7 @@ const pageLinks = publishedStaticPages(config).map((slug) => ({
     <meta name="twitter:image" content={ogImageUrl} />
     <title>{title}</title>
     {
-      pixelId && (
+      trackPixel && (
         <>
           <script is:inline define:vars={{ pixelId }}>
             !(function (f, b, e, v, n, t, s) {

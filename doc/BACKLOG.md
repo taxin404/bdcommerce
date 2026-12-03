@@ -51,7 +51,7 @@ The current order of work is in doc/ROADMAP.md (Phase 8 is split into 8A launch-
 - Document the geo dataset refresh step and keep its source/license notice visible to forks.
 
 ## Phase 8C (optional customer accounts) — deferred follow-ups
-- Google OAuth is verified end to end on `bdcommerce-test` with a real Web OAuth client; keep the redirect URI registered. Verify Resend delivery from a verified domain when a key/sender is available; local tests mock it.
+- Google OAuth and Resend delivery are verified end to end on `bdcommerce-test`; Resend currently uses `onboarding@resend.dev`, which only sends to the Resend account owner. Verify a sending domain and change the from address before enabling magic links for arbitrary customers.
 - Customer sessions are stateless, so sign-out clears only the current browser. Add a server-side revocation/version mechanism if account theft or forced logout becomes a requirement.
 - Saved addresses are free-text for division/district/upazila. Add the same `bd-geo` validation/cascading selects used by checkout before relying on them for delivery.
 - Checkout prefills the default address but does not save a new checkout address to the account. Add an optional "save this address" flow.

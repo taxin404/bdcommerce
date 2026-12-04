@@ -84,7 +84,7 @@ Delivered: Google sign-in, Resend magic links, stateless signed-cookie sessions,
 ### 10. Load test, packaging, docs
 **10A load tests — DONE (branch `phase-10a`)**: k6 browse/spike/cache/checkout-race, throwaway D1 seed, measured free-tier usage, and cleanup.
 **10B packaging/docs — DONE (branch `phase-10b`, awaiting review/merge)**: README refresh, `doc/CUSTOMIZE.md`, English/Bangla owner guides, `scripts/setup.sh`, `scripts/sync-upstream.sh`, and the optional account/payment setup links.
-**Remaining launch check:** fork-and-connect on a fresh account (needs the owner’s new account), plus the real credentials checks in the launch checklist.
+**Deploy-script check:** the first-deploy and existing-database paths were exercised with a throwaway Worker (auto-provisioned D1/R2, migrations 0000–0013, health/storefront/admin 200). **Remaining acceptance check:** run the same flow on a genuinely new Cloudflare account, which needs the owner’s own signup, plus the real-credentials launch checklist.
 
 ## Before any real shop goes live (checklist)
 - [ ] After deploying Phase 9, save Settings once (or another admin form) and confirm a `snapshot/catalog-*` object exists in R2, so degraded browsing works before the first incident.

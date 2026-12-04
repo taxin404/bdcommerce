@@ -47,7 +47,7 @@ The current order of work is in doc/ROADMAP.md (Phase 8 is split into 8A launch-
 - The admin Worker-image banner still reads the `images` setting on every admin page when `R2_PUBLIC_URL` is unset (one extra row read). Consolidate/cache it in Phase 10.
 
 ## Phase 10 (packaging)
-- Run the fork-and-connect flow on a genuinely fresh Cloudflare account: fork, import, first provision, add `ADMIN_PASSPHRASE`, finish the setup wizard. The code is ready but this account-level test was not possible here.
+- Run the fork-and-connect flow on a genuinely fresh Cloudflare account: fork, import, first provision, add `ADMIN_PASSPHRASE`, finish the setup wizard. The deploy script paths were verified on a throwaway Worker in the existing account; only the brand-new-account signup step is untested here.
 - The sitemap is HTTP-cached for one hour and admin edits do not purge it; add an explicit purge if owners need immediate updates.
 - The sitemap is capped at 5,000 product URLs; add a sitemap index for larger catalogs.
 - Product OG images are WebP; add a JPEG variant for scrapers that reject WebP, and verify with Facebook/WhatsApp.
